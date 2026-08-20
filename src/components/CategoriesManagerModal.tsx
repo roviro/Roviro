@@ -51,8 +51,8 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
 
   if (!isOpen) return null;
 
-  const safeCategories = Array.isArray(categories) ? categories : [];
-  const safeDrivers = Array.isArray(drivers) ? drivers : [];
+  const safeCategories = (Array.isArray(categories) ? categories : []).filter(Boolean);
+  const safeDrivers = (Array.isArray(drivers) ? drivers : []).filter(Boolean);
 
   const resetForm = () => {
     setEditingCategoryId(null);
@@ -64,21 +64,22 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
   };
 
   const handleStartEdit = (cat: CategoryConfig) => {
-    setEditingCategoryId(cat.id);
-    setName(cat.name);
-    setCode(cat.code);
+    if (!cat) return;
+    setEditingCategoryId(cat.id || null);
+    setName(cat.name || '');
+    setCode(cat.code || cat.id || '');
     setDescription(cat.description || '');
-    setActive(cat.active);
+    setActive(cat.active !== false);
     setFormError(null);
     setFormSuccess(null);
   };
 
   // Helper para gerar código a partir do nome
   const handleNameChange = (val: string) => {
-    setName(val);
+    setName(val || '');
     if (!editingCategoryId) {
       // Auto-gera código se estiver criando nova
-      const generated = val
+      const generated = (val || '')
         .trim()
         .toUpperCase()
         .normalize('NFD')
@@ -91,7 +92,7 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
 
   const handleToggleActive = (id: string) => {
     const updated = safeCategories.map(cat => {
-      if (cat.id === id) {
+      if (cat && cat.id === id) {
         return { ...cat, active: !cat.active };
       }
       return cat;
@@ -104,8 +105,8 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
     setFormError(null);
     setFormSuccess(null);
 
-    const cleanName = name.trim();
-    const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+    const cleanName = (name || '').trim();
+    const cleanCode = (code || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
 
     if (!cleanName) {
       setFormError('Informe o nome da categoria.');
@@ -119,8 +120,10 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
 
     // Verificar duplicidade de código
     const exists = safeCategories.some(c => 
-      c.id !== editingCategoryId && 
-      (c.code.toUpperCase() === cleanCode || c.name.toLowerCase() === cleanName.toLowerCase())
+      c && c.id !== editingCategoryId && 
+      ((c.code && c.code.toUpperCase() === cleanCode) || 
+       (c.id && c.id.toUpperCase() === cleanCode) || 
+       (c.name && c.name.toLowerCase() === cleanName.toLowerCase()))
     );
 
     if (exists) {
@@ -132,7 +135,7 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
 
     if (editingCategoryId) {
       updated = safeCategories.map(cat => {
-        if (cat.id === editingCategoryId) {
+        if (cat && cat.id === editingCategoryId) {
           return {
             ...cat,
             name: cleanName,
@@ -163,14 +166,14 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
   };
 
   const handleDelete = (id: string, catName: string) => {
-    const countDrivers = safeDrivers.filter(d => d.categories && d.categories.includes(id)).length;
+    const countDrivers = safeDrivers.filter(d => d && Array.isArray(d.categories) && d.categories.includes(id)).length;
     let message = `Deseja realmente excluir a categoria "${catName}"?`;
     if (countDrivers > 0) {
       message = `Atenção: Existem ${countDrivers} motorista(s) com a categoria "${catName}" vinculada ao seu cadastro. Se você excluir, eles manterão o histórico, mas a categoria não estará mais no cadastro. Deseja prosseguir?`;
     }
 
     if (confirm(message)) {
-      const updated = safeCategories.filter(c => c.id !== id);
+      const updated = safeCategories.filter(c => c && c.id !== id);
       onSaveCategories(updated);
       if (editingCategoryId === id) {
         resetForm();
@@ -181,10 +184,12 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
   const handleRestoreDefaults = () => {
     if (confirm('Deseja restaurar as categorias padrão do sistema Martin Brower? As categorias personalizadas serão preservadas.')) {
       const systemMap = new Map<string, CategoryConfig>();
-      INITIAL_CATEGORIES.forEach(c => systemMap.set(c.id, c));
+      INITIAL_CATEGORIES.forEach(c => {
+        if (c && c.id) systemMap.set(c.id, c);
+      });
       
       // Mantém categorias customizadas que não colidem
-      const customOnes = safeCategories.filter(c => !systemMap.has(c.id));
+      const customOnes = safeCategories.filter(c => c && c.id && !systemMap.has(c.id));
       const merged = [...INITIAL_CATEGORIES, ...customOnes];
       
       onSaveCategories(merged);
@@ -194,15 +199,18 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
   // Filtragem da lista
   const filteredCategories = safeCategories.filter(cat => {
     if (!cat) return false;
-    const term = searchTerm.toLowerCase();
+    const term = (searchTerm || '').toLowerCase();
+    const catName = (cat.name || '').toLowerCase();
+    const catCode = (cat.code || cat.id || '').toLowerCase();
+    const catDesc = (cat.description || '').toLowerCase();
     return (
-      cat.name.toLowerCase().includes(term) ||
-      cat.code.toLowerCase().includes(term) ||
-      (cat.description && cat.description.toLowerCase().includes(term))
+      catName.includes(term) ||
+      catCode.includes(term) ||
+      catDesc.includes(term)
     );
   });
 
-  const activeCount = safeCategories.filter(c => c.active).length;
+  const activeCount = safeCategories.filter(c => c && c.active !== false).length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
@@ -431,20 +439,22 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
                 </div>
               ) : (
                 filteredCategories.map(cat => {
-                  const driversWithCat = safeDrivers.filter(d => d.categories && d.categories.includes(cat.id)).length;
+                  if (!cat || !cat.id) return null;
+                  const driversWithCat = safeDrivers.filter(d => d && Array.isArray(d.categories) && d.categories.includes(cat.id)).length;
+                  const isCatActive = cat.active !== false;
                   
                   return (
                     <div 
                       key={cat.id} 
                       className={`p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors ${
-                        !cat.active ? (isLight ? 'bg-slate-50/60 opacity-75' : 'bg-black/20 opacity-75') : ''
+                        !isCatActive ? (isLight ? 'bg-slate-50/60 opacity-75' : 'bg-black/20 opacity-75') : ''
                       } ${isLight ? 'hover:bg-slate-50' : 'hover:bg-[#101c17]'}`}
                     >
                       {/* Informações da Categoria */}
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded border ${
-                            cat.active
+                            isCatActive
                               ? isLight 
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-300' 
                                 : 'bg-[#14261d] text-[#bbf426] border-[#213f30]'
@@ -452,14 +462,14 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
                                 ? 'bg-slate-100 text-slate-500 border-slate-300'
                                 : 'bg-slate-900 text-slate-500 border-slate-800'
                           }`}>
-                            {cat.code}
+                            {cat.code || cat.id}
                           </span>
 
                           <span className={`text-sm font-extrabold ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                            {cat.name}
+                            {cat.name || cat.code || cat.id}
                           </span>
 
-                          {cat.isSystem && (
+                          {Boolean(cat.isSystem) && (
                             <span className={`text-[9px] px-1.5 py-0.2 rounded font-semibold border ${
                               isLight ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-[#111e18] text-slate-400 border-[#1f352a]'
                             }`}>
@@ -468,11 +478,11 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
                           )}
 
                           <span className={`text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 font-semibold ${
-                            cat.active
+                            isCatActive
                               ? isLight ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-950/60 text-emerald-300'
                               : isLight ? 'bg-slate-200 text-slate-600' : 'bg-slate-800 text-slate-400'
                           }`}>
-                            {cat.active ? (
+                            {isCatActive ? (
                               <>
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                 Habilitada
@@ -508,7 +518,7 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
                           type="button"
                           onClick={() => handleToggleActive(cat.id)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all cursor-pointer ${
-                            cat.active
+                            isCatActive
                               ? isLight
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
                                 : 'bg-[#172c21] text-[#bbf426] border-[#274b37] hover:bg-[#1e392b]'
@@ -516,10 +526,10 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
                                 ? 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
                                 : 'bg-[#121f18] text-slate-400 border-[#21372b] hover:bg-[#1a2d24]'
                           }`}
-                          title={cat.active ? 'Clique para desabilitar esta categoria' : 'Clique para habilitar esta categoria'}
+                          title={isCatActive ? 'Clique para desabilitar esta categoria' : 'Clique para habilitar esta categoria'}
                         >
-                          {cat.active ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                          <span>{cat.active ? 'Habilitada' : 'Desabilitada'}</span>
+                          {isCatActive ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                          <span>{isCatActive ? 'Habilitada' : 'Desabilitada'}</span>
                         </button>
 
                         {/* Editar */}
@@ -540,7 +550,7 @@ export const CategoriesManagerModal: React.FC<CategoriesManagerModalProps> = ({
                         {!cat.isSystem && (
                           <button
                             type="button"
-                            onClick={() => handleDelete(cat.id, cat.name)}
+                            onClick={() => handleDelete(cat.id, cat.name || cat.id)}
                             className={`p-1.5 rounded-xl text-xs font-bold border transition-colors ${
                               isLight 
                                 ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200' 

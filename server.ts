@@ -438,8 +438,117 @@ async function startServer() {
             `, [JSON.stringify(updates.whatsappConfig)]);
           }
 
-          // Grava todas as escalas no Postgres
+          // Sincroniza motoristas no Postgres
+          if (updates.drivers && Array.isArray(updates.drivers)) {
+            const activeDriverIds = updates.drivers.map((d: any) => d.id).filter(Boolean);
+            if (activeDriverIds.length > 0) {
+              await client.query('DELETE FROM drivers WHERE id != ALL($1)', [activeDriverIds]);
+            }
+            for (const d of updates.drivers) {
+              if (!d || !d.id) continue;
+              await client.query(`
+                INSERT INTO drivers (id, name, matricula, shift, categories, cnh_category, operational_restrictions, phone, active, updated_at)
+                VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8, $9, NOW())
+                ON CONFLICT (id) DO UPDATE SET
+                  name = EXCLUDED.name,
+                  matricula = EXCLUDED.matricula,
+                  shift = EXCLUDED.shift,
+                  categories = EXCLUDED.categories,
+                  cnh_category = EXCLUDED.cnh_category,
+                  operational_restrictions = EXCLUDED.operational_restrictions,
+                  phone = EXCLUDED.phone,
+                  active = EXCLUDED.active,
+                  updated_at = NOW()
+              `, [
+                d.id,
+                d.name || '',
+                d.matricula || '',
+                d.shift || 'Manhã',
+                JSON.stringify(d.categories || ['CARRETEIRO']),
+                d.cnhCategory || 'E',
+                JSON.stringify(d.operationalRestrictions || []),
+                d.phone || '',
+                d.active !== false
+              ]);
+            }
+          }
+
+          // Sincroniza catálogo de rotas no Postgres
+          if (updates.catalog && Array.isArray(updates.catalog)) {
+            const activeCatalogIds = updates.catalog.map((r: any) => r.id).filter(Boolean);
+            if (activeCatalogIds.length > 0) {
+              await client.query('DELETE FROM route_catalog WHERE id != ALL($1)', [activeCatalogIds]);
+            }
+            for (const r of updates.catalog) {
+              if (!r || !r.id) continue;
+              await client.query(`
+                INSERT INTO route_catalog (id, code, description, vehicle_category, estimated_hours, default_start_time, default_return_time, deliveries, active, notes)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)
+                ON CONFLICT (id) DO UPDATE SET
+                  code = EXCLUDED.code,
+                  description = EXCLUDED.description,
+                  vehicle_category = EXCLUDED.vehicle_category,
+                  estimated_hours = EXCLUDED.estimated_hours,
+                  default_start_time = EXCLUDED.default_start_time,
+                  default_return_time = EXCLUDED.default_return_time,
+                  deliveries = EXCLUDED.deliveries,
+                  active = EXCLUDED.active,
+                  notes = EXCLUDED.notes
+              `, [
+                r.id,
+                r.code,
+                r.description || '',
+                r.vehicleCategory || 'CARRETEIRO',
+                parseFloat(r.estimatedHours) || 8.5,
+                r.defaultStartTime || '06:00',
+                r.defaultReturnTime || '14:30',
+                JSON.stringify(r.deliveries || []),
+                r.active !== false,
+                r.notes || ''
+              ]);
+            }
+          }
+
+          // Sincroniza cores e status no Postgres
+          if (updates.statusConfigs && Array.isArray(updates.statusConfigs)) {
+            for (const st of updates.statusConfigs) {
+              if (!st || !st.key) continue;
+              await client.query(`
+                INSERT INTO status_configs (key, label, bg, text, is_work, is_rest, description, active, is_system)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                ON CONFLICT (key) DO UPDATE SET
+                  label = EXCLUDED.label,
+                  bg = EXCLUDED.bg,
+                  text = EXCLUDED.text,
+                  is_work = EXCLUDED.is_work,
+                  is_rest = EXCLUDED.is_rest,
+                  description = EXCLUDED.description,
+                  active = EXCLUDED.active,
+                  is_system = EXCLUDED.is_system
+              `, [
+                st.key,
+                st.label || st.key,
+                st.bg || '#334155',
+                st.text || '#ffffff',
+                Boolean(st.isWork),
+                Boolean(st.isRest),
+                st.description || '',
+                st.active !== false,
+                Boolean(st.isSystem)
+              ]);
+            }
+          }
+
+          // Sincroniza e limpa todas as escalas no Postgres
           if (updates.schedule && typeof updates.schedule === 'object') {
+            const activeKeys = Object.keys(updates.schedule);
+            if (activeKeys.length > 0) {
+              // Deleta slots que foram removidos ou limpos na escala
+              await client.query('DELETE FROM schedules WHERE slot_key != ALL($1)', [activeKeys]);
+            } else {
+              await client.query('DELETE FROM schedules');
+            }
+
             for (const [slotKey, entry] of Object.entries(updates.schedule as Record<string, any>)) {
               if (!entry || !entry.driverId) continue;
               await client.query(`

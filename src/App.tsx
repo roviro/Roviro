@@ -507,6 +507,7 @@ export function App() {
 
     setSchedule(updated);
     saveSchedule(updated);
+    syncStateToServer({ schedule: updated });
     showToast(`Rota ${catalogRoute.code} atribuída a ${targetDriver?.name || 'Motorista'}!`);
   };
 
