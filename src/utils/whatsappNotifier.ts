@@ -14,17 +14,17 @@ const DAY_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
  * Normaliza e valida o número de telefone para o padrão internacional do WhatsApp.
  * Suporta formatos brasileiros comuns como (11) 98765-4321, 11987654321, 5511987654321, etc.
  */
-export function formatPhoneForWhatsApp(phoneInput?: string): {
+export function formatPhoneForWhatsApp(phoneInput?: string | number | any): {
   raw: string;
   cleanNumber: string;
   isValid: boolean;
   displayFormatted: string;
 } {
-  if (!phoneInput) {
+  if (phoneInput === null || phoneInput === undefined || phoneInput === '') {
     return { raw: '', cleanNumber: '', isValid: false, displayFormatted: 'Não cadastrado' };
   }
 
-  const raw = phoneInput.trim();
+  const raw = String(phoneInput).trim();
   let digits = raw.replace(/\D/g, '');
 
   if (!digits) {

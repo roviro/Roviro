@@ -9,8 +9,11 @@ export interface StatusThemeStyle {
 /**
  * Converte hex (#RRGGBB) para rgba com opacidade customizada
  */
-export function hexToRgba(hex: string, opacity: number): string {
-  let c = hex.replace('#', '');
+export function hexToRgba(hex: string | any, opacity: number): string {
+  if (!hex || typeof hex !== 'string') {
+    return `rgba(100, 116, 139, ${opacity})`;
+  }
+  let c = hex.replace('#', '').trim();
   if (c.length === 3) {
     c = c.split('').map(x => x + x).join('');
   }
@@ -320,7 +323,12 @@ const STATUS_PALETTE: Record<string, { dark: StatusThemeStyle; light: StatusThem
 /**
  * Retorna os estilos do badge sutil com 10-15% de opacidade e cores calibradas.
  */
-export function getStatusBadgeTheme(statusKey: string, theme: 'dark' | 'light', fallbackBg?: string, fallbackText?: string): StatusThemeStyle {
+export function getStatusBadgeTheme(
+  statusKey: string, 
+  theme: 'dark' | 'light', 
+  fallbackBgOrConfig?: string | { bg?: string; text?: string }, 
+  fallbackText?: string
+): StatusThemeStyle {
   const normKey = (statusKey || '').trim().toUpperCase();
   const found = STATUS_PALETTE[normKey];
   if (found) {
@@ -328,11 +336,20 @@ export function getStatusBadgeTheme(statusKey: string, theme: 'dark' | 'light', 
   }
 
   // Fallback inteligente para status personalizados
-  const baseColor = fallbackBg || '#475569';
+  let baseColor = '#475569';
+  let textColor = fallbackText;
+
+  if (typeof fallbackBgOrConfig === 'string') {
+    baseColor = fallbackBgOrConfig;
+  } else if (fallbackBgOrConfig && typeof fallbackBgOrConfig === 'object') {
+    if (fallbackBgOrConfig.bg) baseColor = fallbackBgOrConfig.bg;
+    if (!textColor && fallbackBgOrConfig.text) textColor = fallbackBgOrConfig.text;
+  }
+
   if (theme === 'light') {
     return {
       bg: hexToRgba(baseColor, 0.12),
-      text: fallbackText || '#1e293b',
+      text: textColor || '#1e293b',
       border: hexToRgba(baseColor, 0.22),
       dot: baseColor,
       rawColor: baseColor
@@ -340,7 +357,7 @@ export function getStatusBadgeTheme(statusKey: string, theme: 'dark' | 'light', 
   } else {
     return {
       bg: hexToRgba(baseColor, 0.15),
-      text: fallbackText || '#e2e8f0',
+      text: textColor || '#e2e8f0',
       border: hexToRgba(baseColor, 0.28),
       dot: baseColor,
       rawColor: baseColor

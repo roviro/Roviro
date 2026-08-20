@@ -28,9 +28,9 @@ export function addDays(date: Date, days: number): Date {
   return result;
 }
 
-export function parseTime(timeStr?: string): { hours: number; minutes: number } | null {
+export function parseTime(timeStr?: string | any): { hours: number; minutes: number } | null {
   if (!timeStr) return null;
-  const clean = timeStr.trim().toUpperCase().replace('HS', '').replace('H', ':');
+  const clean = String(timeStr).trim().toUpperCase().replace('HS', '').replace('H', ':');
   const parts = clean.split(':');
   if (parts.length >= 1) {
     const hours = parseInt(parts[0], 10);
@@ -778,16 +778,18 @@ export function isValidMatricula(matricula: string): boolean {
 /**
  * Formatação e Validação de CPF
  */
-export function formatCPF(cpf: string): string {
-  const digits = cpf.replace(/\D/g, '').slice(0, 11);
+export function formatCPF(cpf?: string | any): string {
+  if (!cpf) return '';
+  const digits = String(cpf).replace(/\D/g, '').slice(0, 11);
   if (digits.length <= 3) return digits;
   if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
   if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
 }
 
-export function isValidCPF(cpf: string): boolean {
-  const clean = cpf.replace(/\D/g, '');
+export function isValidCPF(cpf?: string | any): boolean {
+  if (!cpf) return false;
+  const clean = String(cpf).replace(/\D/g, '');
   if (clean.length !== 11) return false;
   if (/^(\d)\1+$/.test(clean)) return false;
 
