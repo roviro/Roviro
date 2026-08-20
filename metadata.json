@@ -1,0 +1,8 @@
+{
+  "name": "Remix Gestão de Escalas de Motoristas",
+  "description": "Sistema corporativo de gestão de escalas semanais de motoristas com efetivação oficial de escala, disparo de rotas via WhatsApp, importação automática de rotas via PDF (Embarque Definitivo), remanejamento rápido por arrastar e soltar (drag-and-drop), log de auditoria visual por slot, controle de categorias de veículos, conformidade CLT e LGPD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
