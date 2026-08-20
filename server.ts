@@ -154,11 +154,14 @@ const DEFAULT_INITIAL_STATE = {
     }
   ],
   categories: [
-    { id: 'cat_1', key: 'CARRETEIRO', label: 'Carreteiro (Carreta)', color: '#16a34a', active: true },
-    { id: 'cat_2', key: 'TRUCK', label: 'Truck (Médio)', color: '#2563eb', active: true },
-    { id: 'cat_3', key: 'ENTREGA_C', label: 'Entrega Urbana C', color: '#9333ea', active: true },
-    { id: 'cat_4', key: 'VUC', label: 'VUC (Área Restrita)', color: '#ea580c', active: true },
-    { id: 'cat_5', key: 'INSPEÇÃO', label: 'Inspeção / Instrutor', color: '#0d9488', active: true }
+    { id: 'CARRETEIRO', code: 'CARRETEIRO', name: 'Carreteiro', description: 'Veículos articulados pesados, carretas LS e bi-trens (Cat. E)', active: true, isSystem: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'TRUCK', code: 'TRUCK', name: 'Truck', description: 'Caminhões pesados 3 eixos rígidos (Cat. C e D)', active: true, isSystem: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'ENTREGA_C', code: 'ENTREGA_C', name: 'Entrega C', description: 'Distribuição urbana e veículos comerciais médios', active: true, isSystem: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'INSPEÇÃO', code: 'INSPEÇÃO', name: 'Inspeção', description: 'Veículos leves para fiscalização, auditoria e apoio operacional', active: true, isSystem: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'VUC', code: 'VUC', name: 'VUC (Veículo Urbano de Carga)', description: 'Caminhões compactos para circulação em áreas de restrição central', active: true, isSystem: false, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'TOCO', code: 'TOCO', name: 'Toco / 3/4', description: 'Caminhões de 2 eixos para distribuição regional', active: true, isSystem: false, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'BITREM', code: 'BITREM', name: 'Bitrem / Rodotrem', description: 'Composições articuladas pesadas de longa distância', active: false, isSystem: false, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'VAN', code: 'VAN', name: 'Van / Utilitário', description: 'Veículos utilitários leves para expressos rápidos e insumos', active: false, isSystem: false, createdAt: '2026-01-01T00:00:00.000Z' }
   ],
   statusConfigs: [
     { key: 'ROTA', label: 'Rota de Entrega', bg: '#14532d', text: '#bbf7d0', isWork: true, isRest: false, description: 'Operação de rota de entrega ativa', active: true, isSystem: true },
@@ -250,6 +253,36 @@ function sanitizeServerStatusConfigs(configs: any[]): any[] {
   });
 }
 
+function sanitizeServerCategoryConfigs(configs: any[]): any[] {
+  if (!Array.isArray(configs) || configs.length === 0) {
+    return DEFAULT_INITIAL_STATE.categories;
+  }
+
+  return configs.map((c: any, idx: number) => {
+    const rawCode = (c.code || c.key || c.id || `CAT_${idx}`).toString().trim().toUpperCase();
+    const rawId = (c.id || rawCode).toString().trim();
+    const defaultMatch = DEFAULT_INITIAL_STATE.categories.find(
+      init => init.code.toUpperCase() === rawCode || init.id.toUpperCase() === rawId.toUpperCase()
+    );
+
+    const name = (c.name || c.label || c.title || defaultMatch?.name || rawCode).toString().trim();
+    const description = (c.description || defaultMatch?.description || '').toString().trim();
+    const active = c.active !== false && c.active !== 0;
+    const isSystem = c.isSystem ?? (defaultMatch !== undefined);
+    const createdAt = c.createdAt || defaultMatch?.createdAt || '2026-01-01T00:00:00.000Z';
+
+    return {
+      id: rawCode || rawId,
+      code: rawCode || rawId,
+      name,
+      description,
+      active,
+      isSystem,
+      createdAt
+    };
+  });
+}
+
 function readDatabase() {
   try {
     if (!fs.existsSync(DB_FILE)) {
@@ -261,6 +294,9 @@ function readDatabase() {
     const db = { ...DEFAULT_INITIAL_STATE, ...parsed };
     if (Array.isArray(db.statusConfigs)) {
       db.statusConfigs = sanitizeServerStatusConfigs(db.statusConfigs);
+    }
+    if (Array.isArray(db.categories)) {
+      db.categories = sanitizeServerCategoryConfigs(db.categories);
     }
     return db;
   } catch (error) {
@@ -376,9 +412,13 @@ async function startServer() {
           }
 
           let whatsappConfig = DEFAULT_INITIAL_STATE.whatsappConfig;
+          let categories = DEFAULT_INITIAL_STATE.categories;
           for (const st of settingsRes.rows) {
             if (st.setting_key === 'whatsapp_config') {
               whatsappConfig = st.setting_value;
+            }
+            if (st.setting_key === 'categories' && Array.isArray(st.setting_value)) {
+              categories = sanitizeServerCategoryConfigs(st.setting_value);
             }
           }
 
@@ -388,7 +428,7 @@ async function startServer() {
             data: {
               drivers: drivers.length > 0 ? drivers : DEFAULT_INITIAL_STATE.drivers,
               catalog: catalog.length > 0 ? catalog : DEFAULT_INITIAL_STATE.catalog,
-              categories: DEFAULT_INITIAL_STATE.categories,
+              categories,
               statusConfigs,
               schedule,
               finalizedSchedules,
@@ -507,6 +547,16 @@ async function startServer() {
                 r.notes || ''
               ]);
             }
+          }
+
+          // Sincroniza categorias no Postgres
+          if (updates.categories && Array.isArray(updates.categories)) {
+            const sanitizedCats = sanitizeServerCategoryConfigs(updates.categories);
+            await client.query(`
+              INSERT INTO system_settings (setting_key, setting_value, updated_at)
+              VALUES ('categories', $1::jsonb, NOW())
+              ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = NOW()
+            `, [JSON.stringify(sanitizedCats)]);
           }
 
           // Sincroniza cores e status no Postgres

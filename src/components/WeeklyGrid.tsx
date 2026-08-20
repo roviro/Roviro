@@ -125,9 +125,15 @@ export const WeeklyGrid: React.FC<WeeklyGridProps> = ({
   const dynamicCategoryList = useMemo(() => {
     const list: { id: string; label: string }[] = [{ id: 'ALL', label: 'Todos os Veículos' }];
     const safeCats = Array.isArray(categoryConfigs) ? categoryConfigs : [];
-    safeCats.filter(c => c.active).forEach(c => {
-      list.push({ id: c.id, label: c.name });
-    });
+    safeCats
+      .filter(c => c && c.active !== false)
+      .forEach(c => {
+        const catId = (c.code || (c as any).key || c.id || '').toString().trim();
+        const displayLabel = (c.name || (c as any).label || (c as any).title || c.code || (c as any).key || c.id || '').toString().trim();
+        if (catId && displayLabel) {
+          list.push({ id: catId, label: displayLabel });
+        }
+      });
     return list;
   }, [categoryConfigs]);
 

@@ -175,6 +175,36 @@ const STORAGE_KEYS = {
   WHATSAPP_CONFIG: 'gestao_escalas_whatsapp_config_v2'
 };
 
+export function sanitizeCategoryConfigs(configs: any[]): CategoryConfig[] {
+  if (!Array.isArray(configs) || configs.length === 0) {
+    return INITIAL_CATEGORIES;
+  }
+
+  return configs.map((c: any, idx: number) => {
+    const rawCode = (c.code || c.key || c.id || `CAT_${idx}`).toString().trim().toUpperCase();
+    const rawId = (c.id || rawCode).toString().trim();
+    const defaultMatch = INITIAL_CATEGORIES.find(
+      init => init.code.toUpperCase() === rawCode || init.id.toUpperCase() === rawId.toUpperCase()
+    );
+
+    const name = (c.name || c.label || c.title || defaultMatch?.name || rawCode).toString().trim();
+    const description = (c.description || defaultMatch?.description || '').toString().trim();
+    const active = c.active !== false && c.active !== 0;
+    const isSystem = c.isSystem ?? (defaultMatch !== undefined);
+    const createdAt = c.createdAt || defaultMatch?.createdAt || '2026-01-01T00:00:00.000Z';
+
+    return {
+      id: rawCode || rawId,
+      code: rawCode || rawId,
+      name,
+      description,
+      active,
+      isSystem,
+      createdAt
+    };
+  });
+}
+
 export function getStoredCategories(): CategoryConfig[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
@@ -184,7 +214,9 @@ export function getStoredCategories(): CategoryConfig[] {
     }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+      const sanitized = sanitizeCategoryConfigs(parsed);
+      localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(sanitized));
+      return sanitized;
     }
     return INITIAL_CATEGORIES;
   } catch {
@@ -193,7 +225,7 @@ export function getStoredCategories(): CategoryConfig[] {
 }
 
 export function saveCategories(categories: CategoryConfig[]): void {
-  const safe = Array.isArray(categories) ? categories : [];
+  const safe = sanitizeCategoryConfigs(categories);
   localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(safe));
 }
 
@@ -514,7 +546,7 @@ export async function fetchServerDatabaseState(): Promise<ServerDatabaseState | 
         deliveries: Array.isArray(r.deliveries) ? r.deliveries : []
       })) : undefined;
 
-      const safeCategories = Array.isArray(data.categories) ? data.categories : undefined;
+      const safeCategories = Array.isArray(data.categories) ? sanitizeCategoryConfigs(data.categories) : undefined;
       const safeStatusConfigs = Array.isArray(data.statusConfigs) ? sanitizeStatusConfigs(data.statusConfigs) : undefined;
 
       if (safeDrivers && safeDrivers.length > 0) saveDrivers(safeDrivers);
