@@ -1,0 +1,145 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* Brand Accent Martin Brower */
+    --brand-lime: #b7e800;
+    --brand-lime-hover: #a6d300;
+    --brand-lime-text: #000000;
+
+    /* Tema Dark (Confortável e Nítido) */
+    --bg-app: #131916;
+    --bg-surface: #1b2420;
+    --bg-surface-elevated: #24302b;
+    --border-color: rgba(255, 255, 255, 0.09);
+    --border-subtle: rgba(255, 255, 255, 0.05);
+    --border-dashed-slot: #2e4038;
+    --text-primary: #ffffff;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+
+    /* Semânticos de Alerta */
+    --status-error-strip: #ef4444;
+    --status-warning-strip: #f59e0b;
+  }
+
+  html.light-theme {
+    /* Tema Light */
+    --bg-app: #f8fafc;
+    --bg-surface: #ffffff;
+    --bg-surface-elevated: #f1f5f9;
+    --border-color: #e2e8f0;
+    --border-subtle: #edf2f7;
+    --border-dashed-slot: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-secondary: #64748b;
+    --text-muted: #94a3b8;
+  }
+
+  body {
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    transition: background-color 0.2s ease, color 0.2s ease;
+    min-height: 100vh;
+  }
+}
+
+/* Utilitários Customizados para Design System */
+.bg-app-theme {
+  background-color: var(--bg-app);
+}
+
+.bg-surface-theme {
+  background-color: var(--bg-surface);
+}
+
+.border-theme {
+  border-color: var(--border-color);
+}
+
+.text-primary-theme {
+  color: var(--text-primary);
+}
+
+.text-secondary-theme {
+  color: var(--text-secondary);
+}
+
+/* Tarjas de Erro e Aviso de 3px na lateral esquerda */
+.card-strip-error {
+  position: relative;
+}
+.card-strip-error::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: #ef4444;
+  border-top-left-radius: 0.75rem;
+  border-bottom-left-radius: 0.75rem;
+  z-index: 10;
+}
+
+.card-strip-warning {
+  position: relative;
+}
+.card-strip-warning::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: #f59e0b;
+  border-top-left-radius: 0.75rem;
+  border-bottom-left-radius: 0.75rem;
+  z-index: 10;
+}
+
+/* Botões com Accent MB #B7E800 */
+.btn-mb-accent {
+  background-color: #b7e800;
+  color: #000000 !important;
+  font-weight: 800;
+  transition: all 0.15s ease-in-out;
+}
+.btn-mb-accent:hover {
+  background-color: #a6d300;
+}
+
+/* Slots Vazios com tracejado suave */
+.slot-empty-dark {
+  border-color: #2a3a35;
+}
+.slot-empty-light {
+  border-color: #cbd5e1;
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 6mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print, header, footer, nav {
+    display: none !important;
+  }
+
+  .print-area {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
