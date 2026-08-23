@@ -116,3 +116,28 @@ npm run build
 
 * **Netlify:** O projeto inclui `netlify.toml` e `public/_redirects` pré-configurados. Basta conectar o repositório Git ou fazer o upload da pasta `dist/`.
 * **Vercel / Cloudflare Pages / AWS S3:** Totalmente compatível como Single Page Application (SPA).
+* **Nginx Reverse Proxy (Subcaminho `/appescala`):**
+
+Para servir a aplicação em `roviro.com.br/appescala`, adicione o seguinte bloco no arquivo de configuração do seu Nginx (ex: `/etc/nginx/sites-available/roviro.com.br`):
+
+```nginx
+# Redirecionamento sem barra
+location = /appescala {
+    return 301 /appescala/;
+}
+
+# Proxy reverso para a aplicação na porta 3000
+location /appescala/ {
+    proxy_pass http://127.0.0.1:3000/;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection 'upgrade';
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_cache_bypass $http_upgrade;
+}
+```
+Em seguida, recarregue o Nginx com `sudo nginx -t && sudo systemctl reload nginx`.
+

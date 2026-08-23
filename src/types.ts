@@ -1,5 +1,16 @@
 export type DriverCategory = string;
 
+export interface DistributionCenter {
+  id: string; // Ex: 'CD_FT', 'CD_SP', 'CD_CPS', 'CD_RJ'
+  code: string; // Sigla identificadora, Ex: 'CD FT', 'CD SP'
+  name: string; // Ex: 'CD Franco da Rocha / Louveira', 'CD São Paulo Capital'
+  city?: string; // Ex: 'Franco da Rocha', 'São Paulo'
+  state?: string; // Ex: 'SP', 'RJ'
+  active: boolean; // Se o CD está ativo no sistema
+  isSystem?: boolean;
+  createdAt?: string;
+}
+
 export interface CategoryConfig {
   id: string; // Ex: 'CARRETEIRO', 'TRUCK', 'VUC', etc.
   name: string; // Ex: 'Carreteiro', 'Truck Pesado', 'VUC Urbano'
@@ -14,6 +25,7 @@ export interface Driver {
   id: string;
   name: string;
   matricula: string; // Matrícula Funcional (Substituição de CPF por conformidade LGPD)
+  cd?: string; // CD de Atendimento (Ex: 'CD FT', 'CD SP', 'CD CPS')
   cpf?: string; // Legado (compatibilidade retroativa)
   categories: DriverCategory[];
   operationalRestrictions: string[];
@@ -37,6 +49,7 @@ export interface CatalogRoute {
   id: string;
   code: string; // Ex: SP441M, NO791M, RP788M
   description: string;
+  cd?: string; // CD de Origem/Atendimento da rota (Ex: 'CD FT')
   vehicleCategory?: DriverCategory;
   rawVehicleType?: string; // Ex: MBR-CAR-FT, MBR-TRU-JD
   estimatedHours: number;

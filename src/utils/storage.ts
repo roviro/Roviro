@@ -1,4 +1,47 @@
-import { Driver, CatalogRoute, StatusConfig, DailyScheduleEntry, CategoryConfig, FinalizedScheduleRecord, WhatsAppWebhookConfig, User } from '../types';
+import { Driver, CatalogRoute, StatusConfig, DailyScheduleEntry, CategoryConfig, FinalizedScheduleRecord, WhatsAppWebhookConfig, User, DistributionCenter } from '../types';
+
+export const INITIAL_DISTRIBUTION_CENTERS: DistributionCenter[] = [
+  { 
+    id: 'CD_FT', 
+    code: 'CD FT', 
+    name: 'CD Franco da Rocha / Louveira (Matriz)', 
+    city: 'Franco da Rocha', 
+    state: 'SP', 
+    active: true, 
+    isSystem: true,
+    createdAt: '2026-01-01T00:00:00.000Z'
+  },
+  { 
+    id: 'CD_SP', 
+    code: 'CD SP', 
+    name: 'CD São Paulo Capital', 
+    city: 'São Paulo', 
+    state: 'SP', 
+    active: true, 
+    isSystem: false,
+    createdAt: '2026-01-01T00:00:00.000Z'
+  },
+  { 
+    id: 'CD_CPS', 
+    code: 'CD CPS', 
+    name: 'CD Campinas Hub', 
+    city: 'Campinas', 
+    state: 'SP', 
+    active: true, 
+    isSystem: false,
+    createdAt: '2026-01-01T00:00:00.000Z'
+  },
+  { 
+    id: 'CD_RJ', 
+    code: 'CD RJ', 
+    name: 'CD Rio de Janeiro', 
+    city: 'Duque de Caxias', 
+    state: 'RJ', 
+    active: true, 
+    isSystem: false,
+    createdAt: '2026-01-01T00:00:00.000Z'
+  }
+];
 
 export const INITIAL_CATEGORIES: CategoryConfig[] = [
   { 
@@ -97,6 +140,7 @@ export const INITIAL_DRIVERS: Driver[] = [
     id: 'drv_1',
     name: 'JEFERSON RUBENS DE SOUZA',
     matricula: 'MB-10492',
+    cd: 'CD FT',
     categories: ['CARRETEIRO'],
     operationalRestrictions: ['Treinamento MOPP Atualizado'],
     phone: '(11) 98653-1134',
@@ -107,6 +151,7 @@ export const INITIAL_DRIVERS: Driver[] = [
     id: 'drv_2',
     name: 'VANDECI BASTOS MOREIRA',
     matricula: 'MB-10518',
+    cd: 'CD FT',
     categories: ['CARRETEIRO', 'TRUCK'],
     operationalRestrictions: ['Restrição de Horário (Apenas Diurno)'],
     phone: '(11) 97654-3210',
@@ -117,6 +162,7 @@ export const INITIAL_DRIVERS: Driver[] = [
     id: 'drv_3',
     name: 'LUCAS SILVA NASCIMENTO',
     matricula: 'MB-10644',
+    cd: 'CD FT',
     categories: ['TRUCK'],
     operationalRestrictions: ['Exige Ajudante Operacional'],
     phone: '(11) 96543-2109',
@@ -127,6 +173,7 @@ export const INITIAL_DRIVERS: Driver[] = [
     id: 'drv_4',
     name: 'MARCOS ANTONIO DE PAULA',
     matricula: 'MB-10781',
+    cd: 'CD FT',
     categories: ['ENTREGA_C', 'TRUCK'],
     operationalRestrictions: [],
     phone: '(19) 99123-4567',
@@ -137,6 +184,7 @@ export const INITIAL_DRIVERS: Driver[] = [
     id: 'drv_5',
     name: 'ROBERTO CARLOS GUIMARÃES',
     matricula: 'MB-10825',
+    cd: 'CD FT',
     categories: ['CARRETEIRO'],
     operationalRestrictions: ['Afastado Temporário (Atestado)'],
     phone: '(11) 99887-6655',
@@ -147,6 +195,7 @@ export const INITIAL_DRIVERS: Driver[] = [
     id: 'drv_6',
     name: 'CLAUDIO HENRIQUE ALVES',
     matricula: 'MB-10990',
+    cd: 'CD FT',
     categories: ['INSPEÇÃO', 'CARRETEIRO'],
     operationalRestrictions: ['Instrutor de Direção Defensiva'],
     phone: '(11) 94433-2211',
@@ -156,12 +205,12 @@ export const INITIAL_DRIVERS: Driver[] = [
 ];
 
 export const INITIAL_CATALOG: CatalogRoute[] = [
-  { id: 'rt_1', code: 'SP441M', description: 'CD Louveira -> Grande SP Sul (Carreta)', vehicleCategory: 'CARRETEIRO', estimatedHours: 8.5, defaultStartTime: '06:00', defaultReturnTime: '14:30', active: true },
-  { id: 'rt_2', code: 'RP286M', description: 'CD Louveira -> Ribeirão Preto Hub (Carreta)', vehicleCategory: 'CARRETEIRO', estimatedHours: 9.0, defaultStartTime: '05:00', defaultReturnTime: '14:00', active: true },
-  { id: 'rt_3', code: 'RJ105N', description: 'CD Louveira -> Rio de Janeiro Dutra (Carreta)', vehicleCategory: 'CARRETEIRO', estimatedHours: 10.0, defaultStartTime: '21:00', defaultReturnTime: '07:00', active: true },
-  { id: 'rt_4', code: 'CP302T', description: 'Campinas RMC Distribuição (Truck)', vehicleCategory: 'TRUCK', estimatedHours: 7.5, defaultStartTime: '07:00', defaultReturnTime: '14:30', active: true },
-  { id: 'rt_5', code: 'ST554M', description: 'Santos Baixada Santista (Entrega C)', vehicleCategory: 'ENTREGA_C', estimatedHours: 8.0, defaultStartTime: '06:30', defaultReturnTime: '14:30', active: true },
-  { id: 'rt_6', code: 'MG780N', description: 'Belo Horizonte Expresso Noturno (Carreta)', vehicleCategory: 'CARRETEIRO', estimatedHours: 9.5, defaultStartTime: '20:00', defaultReturnTime: '05:30', active: true }
+  { id: 'rt_1', code: 'SP441M', cd: 'CD FT', description: 'CD Louveira -> Grande SP Sul (Carreta)', vehicleCategory: 'CARRETEIRO', estimatedHours: 8.5, defaultStartTime: '06:00', defaultReturnTime: '14:30', active: true },
+  { id: 'rt_2', code: 'RP286M', cd: 'CD FT', description: 'CD Louveira -> Ribeirão Preto Hub (Carreta)', vehicleCategory: 'CARRETEIRO', estimatedHours: 9.0, defaultStartTime: '05:00', defaultReturnTime: '14:00', active: true },
+  { id: 'rt_3', code: 'RJ105N', cd: 'CD FT', description: 'CD Louveira -> Rio de Janeiro Dutra (Carreta)', vehicleCategory: 'CARRETEIRO', estimatedHours: 10.0, defaultStartTime: '21:00', defaultReturnTime: '07:00', active: true },
+  { id: 'rt_4', code: 'CP302T', cd: 'CD FT', description: 'Campinas RMC Distribuição (Truck)', vehicleCategory: 'TRUCK', estimatedHours: 7.5, defaultStartTime: '07:00', defaultReturnTime: '14:30', active: true },
+  { id: 'rt_5', code: 'ST554M', cd: 'CD FT', description: 'Santos Baixada Santista (Entrega C)', vehicleCategory: 'ENTREGA_C', estimatedHours: 8.0, defaultStartTime: '06:30', defaultReturnTime: '14:30', active: true },
+  { id: 'rt_6', code: 'MG780N', cd: 'CD FT', description: 'Belo Horizonte Expresso Noturno (Carreta)', vehicleCategory: 'CARRETEIRO', estimatedHours: 9.5, defaultStartTime: '20:00', defaultReturnTime: '05:30', active: true }
 ];
 
 const STORAGE_KEYS = {
@@ -170,10 +219,67 @@ const STORAGE_KEYS = {
   STATUS: 'gestao_escalas_status_v2',
   SCHEDULE: 'gestao_escalas_schedule_v2',
   CATEGORIES: 'gestao_escalas_categories_v2',
+  DISTRIBUTION_CENTERS: 'gestao_escalas_distribution_centers_v2',
   USER_PREFS: 'gestao_escalas_prefs_v2',
   FINALIZED_SCHEDULES: 'gestao_escalas_finalized_v2',
   WHATSAPP_CONFIG: 'gestao_escalas_whatsapp_config_v2'
 };
+
+export function sanitizeDistributionCenters(centers: any[]): DistributionCenter[] {
+  if (!Array.isArray(centers) || centers.length === 0) {
+    return INITIAL_DISTRIBUTION_CENTERS;
+  }
+
+  return centers.map((dc: any, idx: number) => {
+    const rawCode = (dc.code || dc.id || `CD_${idx}`).toString().trim().toUpperCase();
+    const rawId = (dc.id || rawCode.replace(/\s+/g, '_')).toString().trim();
+    const defaultMatch = INITIAL_DISTRIBUTION_CENTERS.find(
+      init => init.code.toUpperCase() === rawCode || init.id.toUpperCase() === rawId.toUpperCase()
+    );
+
+    const name = (dc.name || defaultMatch?.name || rawCode).toString().trim();
+    const city = (dc.city || defaultMatch?.city || '').toString().trim();
+    const state = (dc.state || defaultMatch?.state || 'SP').toString().trim();
+    const active = dc.active !== false && dc.active !== 0;
+    const isSystem = dc.isSystem ?? (defaultMatch !== undefined);
+    const createdAt = dc.createdAt || defaultMatch?.createdAt || '2026-01-01T00:00:00.000Z';
+
+    return {
+      id: rawId,
+      code: rawCode,
+      name,
+      city,
+      state,
+      active,
+      isSystem,
+      createdAt
+    };
+  });
+}
+
+export function getStoredDistributionCenters(): DistributionCenter[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.DISTRIBUTION_CENTERS);
+    if (!raw) {
+      localStorage.setItem(STORAGE_KEYS.DISTRIBUTION_CENTERS, JSON.stringify(INITIAL_DISTRIBUTION_CENTERS));
+      return INITIAL_DISTRIBUTION_CENTERS;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      const sanitized = sanitizeDistributionCenters(parsed);
+      localStorage.setItem(STORAGE_KEYS.DISTRIBUTION_CENTERS, JSON.stringify(sanitized));
+      return sanitized;
+    }
+    return INITIAL_DISTRIBUTION_CENTERS;
+  } catch {
+    return INITIAL_DISTRIBUTION_CENTERS;
+  }
+}
+
+export function saveDistributionCenters(centers: DistributionCenter[]): void {
+  const safe = sanitizeDistributionCenters(centers);
+  localStorage.setItem(STORAGE_KEYS.DISTRIBUTION_CENTERS, JSON.stringify(safe));
+}
 
 export function sanitizeCategoryConfigs(configs: any[]): CategoryConfig[] {
   if (!Array.isArray(configs) || configs.length === 0) {
@@ -506,6 +612,7 @@ export interface ServerDatabaseState {
   drivers?: Driver[];
   catalog?: CatalogRoute[];
   categories?: CategoryConfig[];
+  distributionCenters?: DistributionCenter[];
   statusConfigs?: StatusConfig[];
   schedule?: Record<string, DailyScheduleEntry>;
   finalizedSchedules?: Record<string, FinalizedScheduleRecord>;
@@ -516,11 +623,22 @@ export interface ServerDatabaseState {
 }
 
 /**
+ * Helper para resolver rotas da API tanto na raiz (/) quanto no subdiretório (/appescala)
+ */
+export function resolveApiUrl(apiPath: string): string {
+  const clean = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/appescala')) {
+    return `/appescala${clean}`;
+  }
+  return clean;
+}
+
+/**
  * Busca o estado completo do banco de dados centralizado na VPS
  */
 export async function fetchServerDatabaseState(): Promise<ServerDatabaseState | null> {
   try {
-    const res = await fetch('/api/state');
+    const res = await fetch(resolveApiUrl('/api/state'));
     if (!res.ok) return null;
     const contentType = res.headers.get('content-type');
     if (!contentType || !contentType.includes('application/json')) return null;
@@ -534,6 +652,7 @@ export async function fetchServerDatabaseState(): Promise<ServerDatabaseState | 
           : (Array.isArray(d.restrictions) ? d.restrictions : []);
         return {
           ...d,
+          cd: d.cd || 'CD FT',
           matricula: d.matricula || (d.cpf ? `MB-${d.cpf.replace(/\D/g, '').slice(-5) || (10400 + idx)}` : `MB-${10400 + idx}`),
           categories: Array.isArray(d.categories) && d.categories.length > 0 ? d.categories : ['CARRETEIRO'],
           operationalRestrictions: rest,
@@ -543,15 +662,18 @@ export async function fetchServerDatabaseState(): Promise<ServerDatabaseState | 
 
       const safeCatalog = Array.isArray(data.catalog) ? data.catalog.map((r: any) => ({
         ...r,
+        cd: r.cd || 'CD FT',
         deliveries: Array.isArray(r.deliveries) ? r.deliveries : []
       })) : undefined;
 
       const safeCategories = Array.isArray(data.categories) ? sanitizeCategoryConfigs(data.categories) : undefined;
+      const safeDistributionCenters = Array.isArray(data.distributionCenters) ? sanitizeDistributionCenters(data.distributionCenters) : undefined;
       const safeStatusConfigs = Array.isArray(data.statusConfigs) ? sanitizeStatusConfigs(data.statusConfigs) : undefined;
 
       if (safeDrivers && safeDrivers.length > 0) saveDrivers(safeDrivers);
       if (safeCatalog && safeCatalog.length > 0) saveCatalog(safeCatalog);
       if (safeCategories && safeCategories.length > 0) saveCategories(safeCategories);
+      if (safeDistributionCenters && safeDistributionCenters.length > 0) saveDistributionCenters(safeDistributionCenters);
       if (safeStatusConfigs && safeStatusConfigs.length > 0) saveStatusConfigs(safeStatusConfigs);
       if (data.schedule && typeof data.schedule === 'object') saveSchedule(data.schedule);
       if (data.finalizedSchedules && typeof data.finalizedSchedules === 'object') saveFinalizedSchedules(data.finalizedSchedules);
@@ -565,6 +687,7 @@ export async function fetchServerDatabaseState(): Promise<ServerDatabaseState | 
         drivers: safeDrivers,
         catalog: safeCatalog,
         categories: safeCategories,
+        distributionCenters: safeDistributionCenters,
         statusConfigs: safeStatusConfigs
       };
     }
@@ -580,7 +703,7 @@ export async function fetchServerDatabaseState(): Promise<ServerDatabaseState | 
  */
 export async function syncStateToServer(updates: Partial<ServerDatabaseState>): Promise<boolean> {
   try {
-    const res = await fetch('/api/sync', {
+    const res = await fetch(resolveApiUrl('/api/sync'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates)
@@ -600,7 +723,7 @@ export async function syncSlotChangeToServer(
   auditLog?: any
 ): Promise<boolean> {
   try {
-    const res = await fetch('/api/schedule/slot', {
+    const res = await fetch(resolveApiUrl('/api/schedule/slot'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ slotKey, entry, auditLog })

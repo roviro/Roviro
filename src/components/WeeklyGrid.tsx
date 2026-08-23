@@ -39,7 +39,8 @@ import {
   DailyScheduleEntry, 
   RuleViolation,
   CatalogRoute,
-  FinalizedScheduleRecord
+  FinalizedScheduleRecord,
+  DistributionCenter
 } from '../types';
 import { 
   addDays, 
@@ -54,6 +55,7 @@ import { TimelineGanttView } from './TimelineGanttView';
 import { ExportScheduleModal } from './ExportScheduleModal';
 import { useTheme } from '../context/ThemeContext';
 import { getStatusBadgeTheme } from '../utils/themeTokens';
+import { Building2, Building } from 'lucide-react';
 
 interface WeeklyGridProps {
   currentMonday: Date;
@@ -64,6 +66,9 @@ interface WeeklyGridProps {
   schedule: Record<string, DailyScheduleEntry>;
   statusConfigs: StatusConfig[];
   categoryConfigs?: CategoryConfig[];
+  distributionCenters?: DistributionCenter[];
+  selectedCd?: string;
+  setSelectedCd?: (cd: string) => void;
   violations: RuleViolation[];
   selectedCategory: string;
   setSelectedCategory: (cat: string) => void;
@@ -97,6 +102,9 @@ export const WeeklyGrid: React.FC<WeeklyGridProps> = ({
   schedule,
   statusConfigs,
   categoryConfigs = [],
+  distributionCenters = [],
+  selectedCd = 'ALL',
+  setSelectedCd,
   violations,
   selectedCategory,
   setSelectedCategory,
@@ -238,6 +246,15 @@ export const WeeklyGrid: React.FC<WeeklyGridProps> = ({
     const safeDrivers = Array.isArray(drivers) ? drivers : [];
     return safeDrivers.filter(driver => {
       if (!driver) return false;
+      
+      // Filtro por Centro de Distribuição (CD)
+      if (selectedCd && selectedCd !== 'ALL') {
+        const driverCd = (driver.cd || 'CD FT').trim().toUpperCase();
+        if (driverCd !== selectedCd.trim().toUpperCase()) {
+          return false;
+        }
+      }
+
       // Filtro de categoria
       if (selectedCategory !== 'ALL') {
         if (!Array.isArray(driver.categories) || !driver.categories.includes(selectedCategory as DriverCategory)) {
@@ -269,7 +286,7 @@ export const WeeklyGrid: React.FC<WeeklyGridProps> = ({
 
       return true;
     });
-  }, [drivers, selectedCategory, searchTerm, showOnlyViolations, selectedStatus, driversWithViolations, weekDays, schedule]);
+  }, [drivers, selectedCd, selectedCategory, searchTerm, showOnlyViolations, selectedStatus, driversWithViolations, weekDays, schedule]);
 
   // Totais do rodapé por dia
   const daySummaries = useMemo(() => {
@@ -512,35 +529,82 @@ export const WeeklyGrid: React.FC<WeeklyGridProps> = ({
               : 'bg-[#1b2420] border-[rgba(255,255,255,0.09)]'
           }`}>
             
-            {/* Linha 1: Categorias de Motorista e Busca */}
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            {/* Linha 1: Filtros de CD, Categoria e Busca */}
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
               
-              {/* Pills de Categoria */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                <span className={`text-[11px] font-bold uppercase tracking-wider mr-1 flex items-center gap-1 ${
-                  isLight ? 'text-[#64748b]' : 'text-[#94a3b8]'
-                }`}>
-                  <Filter className={`w-3 h-3 ${isLight ? 'text-emerald-600' : 'text-[#b7e800]'}`} /> Categoria:
-                </span>
-                {dynamicCategoryList.map(cat => (
-                  <button
-                    key={cat.id}
-                    onClick={() => setSelectedCategory(cat.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                      selectedCategory === cat.id
-                        ? 'bg-[#b7e800] text-[#000000] shadow-xs ring-1 ring-[#b7e800]'
-                        : isLight
-                          ? 'bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] border border-[#e2e8f0]'
-                          : 'bg-[#131916] text-[#94a3b8] hover:bg-[#24302b] border border-[rgba(255,255,255,0.09)] hover:text-white'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
+              {/* Filtros em Linha: CD e Categoria */}
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Seletor de CD (Centro de Distribuição) */}
+                {setSelectedCd && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                    <span className={`text-[11px] font-bold uppercase tracking-wider mr-1 flex items-center gap-1 ${
+                      isLight ? 'text-[#64748b]' : 'text-[#94a3b8]'
+                    }`}>
+                      <Building2 className={`w-3 h-3 ${isLight ? 'text-emerald-600' : 'text-[#b7e800]'}`} /> CD:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCd('ALL')}
+                      className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                        selectedCd === 'ALL'
+                          ? 'bg-[#b7e800] text-[#000000] shadow-xs ring-1 ring-[#b7e800]'
+                          : isLight
+                            ? 'bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] border border-[#e2e8f0]'
+                            : 'bg-[#131916] text-[#94a3b8] hover:bg-[#24302b] border border-[rgba(255,255,255,0.09)] hover:text-white'
+                      }`}
+                    >
+                      Todos CDs
+                    </button>
+                    {distributionCenters.map(cd => {
+                      const isSelected = selectedCd?.toUpperCase() === cd.code.toUpperCase();
+                      return (
+                        <button
+                          key={cd.id}
+                          type="button"
+                          onClick={() => setSelectedCd(cd.code)}
+                          className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#b7e800] text-[#000000] shadow-xs ring-1 ring-[#b7e800]'
+                              : isLight
+                                ? 'bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] border border-[#e2e8f0]'
+                                : 'bg-[#131916] text-[#94a3b8] hover:bg-[#24302b] border border-[rgba(255,255,255,0.09)] hover:text-white'
+                          }`}
+                          title={`${cd.name} (${cd.city}/${cd.state})`}
+                        >
+                          {cd.code}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Pills de Categoria */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                  <span className={`text-[11px] font-bold uppercase tracking-wider mr-1 flex items-center gap-1 ${
+                    isLight ? 'text-[#64748b]' : 'text-[#94a3b8]'
+                  }`}>
+                    <Filter className={`w-3 h-3 ${isLight ? 'text-emerald-600' : 'text-[#b7e800]'}`} /> Categoria:
+                  </span>
+                  {dynamicCategoryList.map(cat => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                        selectedCategory === cat.id
+                          ? 'bg-[#b7e800] text-[#000000] shadow-xs ring-1 ring-[#b7e800]'
+                          : isLight
+                            ? 'bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] border border-[#e2e8f0]'
+                            : 'bg-[#131916] text-[#94a3b8] hover:bg-[#24302b] border border-[rgba(255,255,255,0.09)] hover:text-white'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Busca por Nome ou Matrícula */}
-              <div className="flex items-center gap-2 flex-1 lg:max-w-md">
+              <div className="flex items-center gap-2 flex-1 xl:max-w-xs">
                 <div className="relative w-full">
                   <Search className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${isLight ? 'text-slate-400' : 'text-slate-400'}`} />
                   <input
@@ -730,6 +794,14 @@ export const WeeklyGrid: React.FC<WeeklyGridProps> = ({
                               </div>
 
                               <div className="flex flex-wrap items-center gap-1">
+                                <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border flex items-center gap-0.5 ${
+                                  isLight
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : 'bg-[#13231e] text-emerald-400 border-emerald-500/30'
+                                }`} title={`Centro de Distribuição: ${driver.cd || 'CD FT'}`}>
+                                  <Building2 className="w-2.5 h-2.5 opacity-70" />
+                                  <span>{driver.cd || 'CD FT'}</span>
+                                </span>
                                 {(driver.matricula || driver.cpf) && (
                                   <span className={`text-[9px] font-mono font-bold px-1.5 py-0.2 rounded border ${
                                     isLight

@@ -27,7 +27,8 @@ import {
   WeekStats,
   User,
   FinalizedScheduleRecord,
-  WhatsAppWebhookConfig
+  WhatsAppWebhookConfig,
+  DistributionCenter
 } from './types';
 import { 
   getStoredDrivers, 
@@ -40,6 +41,8 @@ import {
   saveSchedule,
   getStoredCategories,
   saveCategories,
+  getStoredDistributionCenters,
+  saveDistributionCenters,
   getStoredFinalizedSchedules,
   saveFinalizedSchedule,
   removeFinalizedSchedule,
@@ -93,6 +96,8 @@ export function App() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   // Estados Centrais dos Dados
+  const [distributionCenters, setDistributionCenters] = useState<DistributionCenter[]>(() => getStoredDistributionCenters());
+  const [selectedCd, setSelectedCd] = useState<string>('ALL');
   const [drivers, setDrivers] = useState<Driver[]>(() => getStoredDrivers());
   const [catalog, setCatalog] = useState<CatalogRoute[]>(() => getStoredCatalog());
   const [statusConfigs, setStatusConfigs] = useState<StatusConfig[]>(() => getStoredStatusConfigs());
@@ -173,6 +178,7 @@ export function App() {
       setIsServerSyncing(true);
       const serverState = await fetchServerDatabaseState();
       if (serverState) {
+        if (Array.isArray(serverState.distributionCenters) && serverState.distributionCenters.length > 0) setDistributionCenters(serverState.distributionCenters);
         if (Array.isArray(serverState.drivers) && serverState.drivers.length > 0) setDrivers(serverState.drivers);
         if (Array.isArray(serverState.catalog) && serverState.catalog.length > 0) setCatalog(serverState.catalog);
         if (Array.isArray(serverState.categories) && serverState.categories.length > 0) setCategories(serverState.categories);
@@ -629,6 +635,14 @@ export function App() {
     showToast('Rota excluída do catálogo.', 'info');
   };
 
+  // Salvar Centros de Distribuição (Multi-CD)
+  const handleSaveDistributionCenters = (updated: DistributionCenter[]) => {
+    setDistributionCenters(updated);
+    saveDistributionCenters(updated);
+    syncStateToServer({ distributionCenters: updated });
+    showToast('Centros de Distribuição salvos com sucesso!');
+  };
+
   // Atualizar Categorias de Veículos / Motoristas
   const handleSaveCategories = (updatedCategories: CategoryConfig[]) => {
     setCategories(updatedCategories);
@@ -673,6 +687,9 @@ export function App() {
         currentMonday={currentMonday}
         weekNumber={weekNumber}
         dateRangeFormatted={dateRangeFormatted}
+        distributionCenters={distributionCenters}
+        selectedCd={selectedCd}
+        onSelectCd={setSelectedCd}
         onPrevWeek={handlePrevWeek}
         onNextWeek={handleNextWeek}
         onSelectDate={handleSelectDate}
@@ -704,6 +721,9 @@ export function App() {
             statusConfigs={statusConfigs}
             categoryConfigs={categories}
             violations={weekViolations}
+            distributionCenters={distributionCenters}
+            selectedCd={selectedCd}
+            setSelectedCd={setSelectedCd}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
             selectedStatus={selectedStatus}
@@ -730,9 +750,12 @@ export function App() {
           <DriversManager
             drivers={drivers}
             categoryConfigs={categories}
+            distributionCenters={distributionCenters}
+            selectedCd={selectedCd}
             onSaveDriver={handleSaveDriver}
             onDeleteDriver={handleDeleteDriver}
             onSaveCategoryConfigs={handleSaveCategories}
+            onSaveDistributionCenters={handleSaveDistributionCenters}
           />
         )}
 
@@ -740,9 +763,12 @@ export function App() {
           <CatalogManager
             catalog={catalog}
             categoryConfigs={categories}
+            distributionCenters={distributionCenters}
+            selectedCd={selectedCd}
             onSaveRoute={handleSaveRoute}
             onSaveBatchRoutes={handleSaveBatchRoutes}
             onDeleteRoute={handleDeleteRoute}
+            onSaveDistributionCenters={handleSaveDistributionCenters}
           />
         )}
 
@@ -820,6 +846,8 @@ export function App() {
           drivers={drivers}
           schedule={schedule}
           currentMonday={currentMonday}
+          distributionCenters={distributionCenters}
+          selectedCd={selectedCd}
           onImportRoutes={handleSaveBatchRoutes}
           onApplyScheduleBatch={handleApplyScheduleBatch}
         />

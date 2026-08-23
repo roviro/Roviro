@@ -164,11 +164,22 @@ export function parseEmbarqueDefinitivoText(fullText: string, pageCount: number 
     startPageIndex?: number;
   }[] = [];
 
-  let currentBlock: { code: string; lines: string[]; startPageIndex?: number } | null = null;
+  let currentBlock: { code: string; lines: string[]; startPageIndex?: number; hasTotal?: boolean } | null = null;
   let currentPage = 1;
 
-  // Regex para identificar cabeçalho de rota (ex: "NO791M KMs:", "RP788M KMs:", "CP773M KMs:", "SP755M KMs:", "ON701M KMs:")
-  const routeHeaderRegex = /\b([A-Z0-9]{5,8})\s+(?:KMs:|KM:|KMS:)/i;
+  // Regex robusta para identificar cabeçalho de rota da Martin Brower / McDonald's
+  // Exemplos: "RP787M KMs:", "CP773M KMS:", "NO791M KMs:", "SP755M", "RP787M" no topo de tabela
+  const routeHeaderRegex = /\b([A-Z]{2}\d{2,4}[A-Z]?|[A-Z0-9]{5,8})\s*(?:KMs:|KM:|KMS:|$)/i;
+  const isStrictRouteCode = (str: string): boolean => {
+    const s = str.trim().toUpperCase();
+    if (['TOTAL', 'SECO', 'CONGELADO', 'RESFRIADO', 'ENTREGA', 'EMBARQUE', 'DEFINITIVO', 'FATURAMENTO', 'MCDONALD', 'FOODTOWN'].includes(s)) {
+      return false;
+    }
+    // Formatos típicos MB: 2 letras + 3 números + 1 letra (ex: RP787M, CP773M, NO791M, SP755M)
+    if (/^[A-Z]{2}\d{3}[A-Z]$/.test(s)) return true;
+    if (/^[A-Z]{2}\d{2,4}[A-Z]?$/.test(s)) return true;
+    return false;
+  };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -179,25 +190,47 @@ export function parseEmbarqueDefinitivoText(fullText: string, pageCount: number 
       currentPage = parseInt(pageMatch[1], 10) || currentPage;
     }
 
-    const headerMatch = line.match(routeHeaderRegex);
-    if (headerMatch) {
-      const routeCode = headerMatch[1].toUpperCase();
-      // Não confundir com tabelas internas
-      if (!['TOTAL', 'SECO', 'CONGELADO', 'RESFRIADO', 'ENTREGA'].includes(routeCode)) {
-        if (currentBlock) {
-          rawRouteBlocks.push(currentBlock);
-        }
-        currentBlock = {
-          code: routeCode,
-          lines: [line],
-          startPageIndex: currentPage
-        };
-        continue;
+    // Regex robusta para identificar qualquer código de rota Martin Brower (ex: RP787M, RP789M, CP773M, NO791M, etc.)
+    const isStrictRouteCode = (str: string): boolean => {
+      const s = str.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (['TOTAL', 'SECO', 'CONGELADO', 'RESFRIADO', 'ENTREGA', 'EMBARQUE', 'DEFINITIVO', 'FATURAMENTO', 'MCDONALD', 'FOODTOWN', 'PAGINA', 'PLACA', 'MOTORISTA', 'CARREGAMENTO'].includes(s)) {
+        return false;
+      }
+      return /^[A-Z]{2}\d{2,4}[A-Z]?$/.test(s) || /^[A-Z0-9]{5,8}$/.test(s);
+    };
+
+    let detectedRouteCode: string | null = null;
+
+    // Caso 1: Rota com "KMs" ou no início da linha (ex: "RP787M KMs:", "RP789M KMs:", "RP787M")
+    const kmMatch = line.match(/^([A-Z0-9]{5,8})\s*(?:KMs?|KM|KMS)?:?/i) || line.match(/\b([A-Z]{2}\d{2,4}[A-Z]?)\s*(?:KMs?|KM|KMS)?:?/i);
+    if (kmMatch && isStrictRouteCode(kmMatch[1])) {
+      detectedRouteCode = kmMatch[1].toUpperCase();
+    } else {
+      const firstToken = line.split(/\s+/)[0]?.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+      if (firstToken && isStrictRouteCode(firstToken)) {
+        detectedRouteCode = firstToken;
       }
     }
 
+    if (detectedRouteCode) {
+      if (currentBlock) {
+        rawRouteBlocks.push(currentBlock);
+      }
+      currentBlock = {
+        code: detectedRouteCode,
+        lines: [line],
+        startPageIndex: currentPage,
+        hasTotal: false
+      };
+      continue;
+    }
+
     if (currentBlock) {
+      // Se a linha for o início de uma nova rota sem formatação ideal, fecha o bloco
       currentBlock.lines.push(line);
+      if (/^Total\s+\d+\s+[\d,.]+\s+\d+/i.test(line)) {
+        currentBlock.hasTotal = true;
+      }
     }
   }
 
@@ -213,10 +246,21 @@ export function parseEmbarqueDefinitivoText(fullText: string, pageCount: number 
 
   for (const block of rawRouteBlocks) {
     const routeCode = block.code;
-    const blockText = block.lines.join('\n');
+    
+    // Delimitar as linhas do bloco estritamente até o "Total" da rota
+    // para evitar vazamento de entregas de páginas/rotas subsequentes
+    const validBlockLines: string[] = [];
+    for (const l of block.lines) {
+      validBlockLines.push(l);
+      if (/^Total\s+\d+\s+[\d,.]+\s+\d+/i.test(l)) {
+        // Encontrou o Total da rota, para a captura de entregas deste bloco
+        break;
+      }
+    }
 
-    // 1. Extrair Lojas / Entregas
-    // Padrão de linha de entrega: "PRU ESQ 3.F 08:00 281 10,7 3668 ..." ou "SJU DIR 3.F 06:00 ..."
+    const blockText = validBlockLines.join('\n');
+
+    // 1. Extrair Lojas / Entregas da rota estritamente
     const deliveries: RouteDelivery[] = [];
     const deliveryLineRegex = /\b([A-Z0-9]{2,4})\s+(ESQ|DIR|AMB|\*{3})\s+(\d+\.F|\d{1,2}\/\d{1,2})\s+(\d{1,2}:\d{2})\s+(\d+)\s+([\d,.]+)\s+(\d+)/gi;
     

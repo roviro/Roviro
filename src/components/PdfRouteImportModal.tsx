@@ -23,7 +23,7 @@ import {
   Check,
   Filter
 } from 'lucide-react';
-import { CatalogRoute, Driver, DriverCategory, CategoryConfig, DailyScheduleEntry } from '../types';
+import { CatalogRoute, Driver, DriverCategory, CategoryConfig, DailyScheduleEntry, DistributionCenter } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { parsePdfRoutesFile, parseEmbarqueDefinitivoText, PdfParsingResult } from '../utils/pdfRouteParser';
 import { runSmartAutoAssignment, RouteAssignmentSuggestion, AutoAssignSummary } from '../utils/autoAssignEngine';
@@ -33,6 +33,8 @@ interface PdfRouteImportModalProps {
   onClose: () => void;
   existingCatalog: CatalogRoute[];
   categoryConfigs?: CategoryConfig[];
+  distributionCenters?: DistributionCenter[];
+  selectedCd?: string;
   drivers?: Driver[];
   schedule?: Record<string, DailyScheduleEntry>;
   currentMonday?: Date;
@@ -45,6 +47,8 @@ export const PdfRouteImportModal: React.FC<PdfRouteImportModalProps> = ({
   onClose,
   existingCatalog = [],
   categoryConfigs = [],
+  distributionCenters = [],
+  selectedCd = 'ALL',
   drivers = [],
   schedule = {},
   currentMonday = new Date(),
@@ -55,6 +59,8 @@ export const PdfRouteImportModal: React.FC<PdfRouteImportModalProps> = ({
   const isLight = theme === 'light';
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const targetCd = (selectedCd && selectedCd !== 'ALL') ? selectedCd : 'CD FT';
   
   const [dragActive, setDragActive] = useState(false);
   const [isLoading, setIsLoading] = useState(false);

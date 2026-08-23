@@ -153,6 +153,12 @@ const DEFAULT_INITIAL_STATE = {
       active: true
     }
   ],
+  distributionCenters: [
+    { id: 'CD_FT', code: 'CD FT', name: 'CD Franco da Rocha / Louveira (Matriz)', city: 'Franco da Rocha', state: 'SP', active: true, isSystem: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'CD_SP', code: 'CD SP', name: 'CD São Paulo Capital', city: 'São Paulo', state: 'SP', active: true, isSystem: false, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'CD_CPS', code: 'CD CPS', name: 'CD Campinas Hub', city: 'Campinas', state: 'SP', active: true, isSystem: false, createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'CD_RJ', code: 'CD RJ', name: 'CD Rio de Janeiro', city: 'Duque de Caxias', state: 'RJ', active: true, isSystem: false, createdAt: '2026-01-01T00:00:00.000Z' }
+  ],
   categories: [
     { id: 'CARRETEIRO', code: 'CARRETEIRO', name: 'Carreteiro', description: 'Veículos articulados pesados, carretas LS e bi-trens (Cat. E)', active: true, isSystem: true, createdAt: '2026-01-01T00:00:00.000Z' },
     { id: 'TRUCK', code: 'TRUCK', name: 'Truck', description: 'Caminhões pesados 3 eixos rígidos (Cat. C e D)', active: true, isSystem: true, createdAt: '2026-01-01T00:00:00.000Z' },
@@ -283,6 +289,38 @@ function sanitizeServerCategoryConfigs(configs: any[]): any[] {
   });
 }
 
+function sanitizeServerDistributionCenters(centers: any[]): any[] {
+  if (!Array.isArray(centers) || centers.length === 0) {
+    return DEFAULT_INITIAL_STATE.distributionCenters;
+  }
+
+  return centers.map((dc: any, idx: number) => {
+    const rawCode = (dc.code || dc.id || `CD_${idx}`).toString().trim().toUpperCase();
+    const rawId = (dc.id || rawCode.replace(/\s+/g, '_')).toString().trim();
+    const defaultMatch = DEFAULT_INITIAL_STATE.distributionCenters.find(
+      init => init.code.toUpperCase() === rawCode || init.id.toUpperCase() === rawId.toUpperCase()
+    );
+
+    const name = (dc.name || defaultMatch?.name || rawCode).toString().trim();
+    const city = (dc.city || defaultMatch?.city || '').toString().trim();
+    const state = (dc.state || defaultMatch?.state || 'SP').toString().trim();
+    const active = dc.active !== false && dc.active !== 0;
+    const isSystem = dc.isSystem ?? (defaultMatch !== undefined);
+    const createdAt = dc.createdAt || defaultMatch?.createdAt || '2026-01-01T00:00:00.000Z';
+
+    return {
+      id: rawId,
+      code: rawCode,
+      name,
+      city,
+      state,
+      active,
+      isSystem,
+      createdAt
+    };
+  });
+}
+
 function readDatabase() {
   try {
     if (!fs.existsSync(DB_FILE)) {
@@ -297,6 +335,9 @@ function readDatabase() {
     }
     if (Array.isArray(db.categories)) {
       db.categories = sanitizeServerCategoryConfigs(db.categories);
+    }
+    if (Array.isArray(db.distributionCenters)) {
+      db.distributionCenters = sanitizeServerDistributionCenters(db.distributionCenters);
     }
     return db;
   } catch (error) {
@@ -324,7 +365,9 @@ async function startServer() {
   const PORT = 3000;
 
   // Inicializa a conexão com o PostgreSQL se a variável de ambiente estiver definida
-  const isPostgresReady = await initPostgresDatabase(DEFAULT_INITIAL_STATE);
+  // Passa os dados do arquivo JSON existente para migração automática e transparente
+  const currentLocalState = readDatabase();
+  const isPostgresReady = await initPostgresDatabase(currentLocalState);
   if (isPostgresReady) {
     console.log('⚡ [Database Mode] 100% POSTGRESQL ATIVO - Todas as leituras e gravações serão feitas DIRETAMENTE NO BANCO.');
   }
@@ -332,6 +375,14 @@ async function startServer() {
   app.use(cors());
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+
+  // Suporte a subdiretório /appescala (ex: proxy Nginx roviro.com.br/appescala/api/...)
+  app.use((req, res, next) => {
+    if (req.url.startsWith('/appescala/api')) {
+      req.url = req.url.replace(/^\/appescala/, '');
+    }
+    next();
+  });
 
   // 1. Health check
   app.get('/api/health', (req, res) => {
@@ -353,10 +404,11 @@ async function startServer() {
       try {
         const client = await pgPool.connect();
         try {
-          const [driversRes, catalogRes, statusRes, schedulesRes, finRes, settingsRes] = await Promise.all([
+          const [driversRes, catalogRes, statusRes, dcsRes, schedulesRes, finRes, settingsRes] = await Promise.all([
             client.query('SELECT * FROM drivers WHERE active = TRUE ORDER BY name ASC'),
             client.query('SELECT * FROM route_catalog WHERE active = TRUE ORDER BY code ASC'),
             client.query('SELECT * FROM status_configs WHERE active = TRUE ORDER BY label ASC'),
+            client.query('SELECT * FROM distribution_centers WHERE active = TRUE ORDER BY code ASC'),
             client.query('SELECT * FROM schedules'),
             client.query('SELECT * FROM finalized_schedules'),
             client.query('SELECT * FROM system_settings')
@@ -366,6 +418,7 @@ async function startServer() {
             id: r.id,
             name: r.name,
             matricula: r.matricula,
+            cd: r.cd || 'CD FT',
             shift: r.shift,
             categories: r.categories || ['CARRETEIRO'],
             cnhCategory: r.cnh_category,
@@ -378,6 +431,7 @@ async function startServer() {
             id: r.id,
             code: r.code,
             description: r.description,
+            cd: r.cd || 'CD FT',
             vehicleCategory: r.vehicle_category,
             estimatedHours: parseFloat(r.estimated_hours) || 8.5,
             defaultStartTime: r.default_start_time,
@@ -387,6 +441,7 @@ async function startServer() {
             notes: r.notes
           }));
 
+          const distributionCenters = sanitizeServerDistributionCenters(dcsRes.rows);
           const statusConfigs = sanitizeServerStatusConfigs(statusRes.rows);
 
           const schedule: Record<string, any> = {};
@@ -429,6 +484,7 @@ async function startServer() {
               drivers: drivers.length > 0 ? drivers : DEFAULT_INITIAL_STATE.drivers,
               catalog: catalog.length > 0 ? catalog : DEFAULT_INITIAL_STATE.catalog,
               categories,
+              distributionCenters: distributionCenters.length > 0 ? distributionCenters : DEFAULT_INITIAL_STATE.distributionCenters,
               statusConfigs,
               schedule,
               finalizedSchedules,
@@ -478,6 +534,32 @@ async function startServer() {
             `, [JSON.stringify(updates.whatsappConfig)]);
           }
 
+          // Sincroniza Centros de Distribuição (CDs) no Postgres
+          if (updates.distributionCenters && Array.isArray(updates.distributionCenters)) {
+            for (const dc of updates.distributionCenters) {
+              if (!dc || !dc.id) continue;
+              await client.query(`
+                INSERT INTO distribution_centers (id, code, name, city, state, active, is_system)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+                ON CONFLICT (id) DO UPDATE SET
+                  code = EXCLUDED.code,
+                  name = EXCLUDED.name,
+                  city = EXCLUDED.city,
+                  state = EXCLUDED.state,
+                  active = EXCLUDED.active,
+                  is_system = EXCLUDED.is_system
+              `, [
+                dc.id,
+                dc.code || dc.id,
+                dc.name || dc.code,
+                dc.city || '',
+                dc.state || 'SP',
+                dc.active !== false,
+                Boolean(dc.isSystem)
+              ]);
+            }
+          }
+
           // Sincroniza motoristas no Postgres
           if (updates.drivers && Array.isArray(updates.drivers)) {
             const activeDriverIds = updates.drivers.map((d: any) => d.id).filter(Boolean);
@@ -487,11 +569,12 @@ async function startServer() {
             for (const d of updates.drivers) {
               if (!d || !d.id) continue;
               await client.query(`
-                INSERT INTO drivers (id, name, matricula, shift, categories, cnh_category, operational_restrictions, phone, active, updated_at)
-                VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8, $9, NOW())
+                INSERT INTO drivers (id, name, matricula, cd, shift, categories, cnh_category, operational_restrictions, phone, active, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9, $10, NOW())
                 ON CONFLICT (id) DO UPDATE SET
                   name = EXCLUDED.name,
                   matricula = EXCLUDED.matricula,
+                  cd = EXCLUDED.cd,
                   shift = EXCLUDED.shift,
                   categories = EXCLUDED.categories,
                   cnh_category = EXCLUDED.cnh_category,
@@ -503,6 +586,7 @@ async function startServer() {
                 d.id,
                 d.name || '',
                 d.matricula || '',
+                d.cd || 'CD FT',
                 d.shift || 'Manhã',
                 JSON.stringify(d.categories || ['CARRETEIRO']),
                 d.cnhCategory || 'E',
@@ -522,11 +606,12 @@ async function startServer() {
             for (const r of updates.catalog) {
               if (!r || !r.id) continue;
               await client.query(`
-                INSERT INTO route_catalog (id, code, description, vehicle_category, estimated_hours, default_start_time, default_return_time, deliveries, active, notes)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)
+                INSERT INTO route_catalog (id, code, description, cd, vehicle_category, estimated_hours, default_start_time, default_return_time, deliveries, active, notes)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
                 ON CONFLICT (id) DO UPDATE SET
                   code = EXCLUDED.code,
                   description = EXCLUDED.description,
+                  cd = EXCLUDED.cd,
                   vehicle_category = EXCLUDED.vehicle_category,
                   estimated_hours = EXCLUDED.estimated_hours,
                   default_start_time = EXCLUDED.default_start_time,
@@ -538,6 +623,7 @@ async function startServer() {
                 r.id,
                 r.code,
                 r.description || '',
+                r.cd || 'CD FT',
                 r.vehicleCategory || 'CARRETEIRO',
                 parseFloat(r.estimatedHours) || 8.5,
                 r.defaultStartTime || '06:00',
@@ -788,6 +874,17 @@ async function startServer() {
     res.json({ success: true, record });
   });
 
+  // 7. Download da Especificação Técnica em Word (.docx)
+  app.get('/api/download-spec', (req, res) => {
+    const docxPath = path.join(process.cwd(), 'public', 'Especificacao_Tecnica_Sistema_Roviro.docx');
+    if (fs.existsSync(docxPath)) {
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Disposition', 'attachment; filename="Especificacao_Tecnica_Sistema_Roviro.docx"');
+      return res.sendFile(docxPath);
+    }
+    return res.status(404).json({ success: false, message: 'Arquivo de especificação não encontrado.' });
+  });
+
   // ============================================================================
   // INTEGRAÇÃO COM FRONTEND
   // ============================================================================
@@ -800,7 +897,8 @@ async function startServer() {
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.use('/appescala', express.static(distPath));
+    app.get(['/appescala', '/appescala/*', '*'], (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

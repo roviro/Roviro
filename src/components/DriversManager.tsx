@@ -18,19 +18,25 @@ import {
   SlidersHorizontal,
   ShieldCheck,
   BadgeCheck,
-  IdCard
+  IdCard,
+  Building2,
+  Building
 } from 'lucide-react';
-import { Driver, DriverCategory, CategoryConfig } from '../types';
+import { Driver, DriverCategory, CategoryConfig, DistributionCenter } from '../types';
 import { isValidMatricula, formatMatricula } from '../utils/rulesEngine';
 import { useTheme } from '../context/ThemeContext';
 import { CategoriesManagerModal } from './CategoriesManagerModal';
+import { DistributionCentersModal } from './DistributionCentersModal';
 
 interface DriversManagerProps {
   drivers: Driver[];
   categoryConfigs: CategoryConfig[];
+  distributionCenters?: DistributionCenter[];
+  selectedCd?: string;
   onSaveDriver: (driver: Driver) => void;
   onDeleteDriver: (id: string) => void;
   onSaveCategoryConfigs: (configs: CategoryConfig[]) => void;
+  onSaveDistributionCenters?: (dcs: DistributionCenter[]) => void;
 }
 
 const COMMON_RESTRICTIONS = [
@@ -45,18 +51,24 @@ const COMMON_RESTRICTIONS = [
 export const DriversManager: React.FC<DriversManagerProps> = ({
   drivers,
   categoryConfigs,
+  distributionCenters = [],
+  selectedCd = 'ALL',
   onSaveDriver,
   onDeleteDriver,
-  onSaveCategoryConfigs
+  onSaveCategoryConfigs,
+  onSaveDistributionCenters
 }) => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [cdFilter, setCdFilter] = useState<string>(selectedCd);
   const [editingDriverId, setEditingDriverId] = useState<string | null>(null);
   const [isCategoriesModalOpen, setIsCategoriesModalOpen] = useState(false);
+  const [isDcModalOpen, setIsDcModalOpen] = useState(false);
 
   const safeCategoryConfigs = Array.isArray(categoryConfigs) ? categoryConfigs : [];
+  const safeDcs = Array.isArray(distributionCenters) ? distributionCenters : [];
 
   // Mapeamento rápido de categorias para labels legíveis
   const categoryMap = useMemo(() => {
@@ -73,9 +85,17 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
     return firstActive ? firstActive.id : 'CARRETEIRO';
   }, [safeCategoryConfigs]);
 
+  // Primeiro CD ativo como padrão
+  const defaultCd = useMemo(() => {
+    if (selectedCd && selectedCd !== 'ALL') return selectedCd;
+    const firstActive = safeDcs.find(d => d.active);
+    return firstActive ? firstActive.code : 'CD FT';
+  }, [safeDcs, selectedCd]);
+
   // Campos do formulário
   const [name, setName] = useState('');
   const [matricula, setMatricula] = useState('');
+  const [cd, setCd] = useState<string>(defaultCd);
   const [categories, setCategories] = useState<DriverCategory[]>([defaultCategory]);
   const [restrictions, setRestrictions] = useState<string[]>([]);
   const [customRestriction, setCustomRestriction] = useState('');
@@ -87,6 +107,7 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
     setEditingDriverId(null);
     setName('');
     setMatricula('');
+    setCd(defaultCd);
     setCategories([defaultCategory]);
     setRestrictions([]);
     setCustomRestriction('');
@@ -99,6 +120,7 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
     setEditingDriverId(driver.id);
     setName(driver.name);
     setMatricula(driver.matricula || driver.cpf || '');
+    setCd(driver.cd || 'CD FT');
     setCategories(driver.categories && driver.categories.length > 0 ? driver.categories : [defaultCategory]);
     setRestrictions(driver.operationalRestrictions || []);
     setPhone(driver.phone || '');
@@ -159,6 +181,7 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
       id: editingDriverId || `drv_${Date.now()}`,
       name: name.trim(),
       matricula: formatMatricula(matricula),
+      cd: cd || 'CD FT',
       categories,
       operationalRestrictions: restrictions,
       phone: phone.trim() || undefined,
@@ -175,10 +198,16 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
   const safeDrivers = Array.isArray(drivers) ? drivers : [];
   const filteredDrivers = safeDrivers.filter(d => {
     if (!d) return false;
+    // Filtro por CD
+    if (cdFilter !== 'ALL') {
+      const driverCd = d.cd || 'CD FT';
+      if (driverCd.toUpperCase() !== cdFilter.toUpperCase()) return false;
+    }
     const term = searchTerm.toLowerCase();
     const matchesName = d.name ? d.name.toLowerCase().includes(term) : false;
     const matchesMatricula = (d.matricula || d.cpf || '').toLowerCase().includes(term);
-    return matchesName || matchesMatricula;
+    const matchesCd = (d.cd || 'CD FT').toLowerCase().includes(term);
+    return matchesName || matchesMatricula || matchesCd;
   });
 
   return (
@@ -212,22 +241,38 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
                 </span>
               </div>
               <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                Gestão da equipe por Matrícula Funcional, categorias de veículos autorizadas e restrições.
+                Gestão da equipe por CD de Atendimento, Matrícula Funcional e categorias autorizadas.
               </p>
             </div>
           </div>
 
-          {editingDriverId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                isLight ? 'bg-slate-100 text-slate-600 hover:bg-slate-200' : 'bg-[#121f18] text-slate-300 hover:bg-[#1a2d24]'
-              }`}
-            >
-              Cancelar Edição
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {onSaveDistributionCenters && (
+              <button
+                type="button"
+                onClick={() => setIsDcModalOpen(true)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  isLight ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300' : 'bg-[#121f18] hover:bg-[#1a2d24] text-slate-200 border-[#21372b]'
+                }`}
+                title="Cadastrar e gerenciar Centros de Distribuição"
+              >
+                <Building2 className="w-3.5 h-3.5 text-[#bbf426]" />
+                <span>Gerenciar CDs</span>
+              </button>
+            )}
+
+            {editingDriverId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  isLight ? 'bg-slate-100 text-slate-600 hover:bg-slate-200' : 'bg-[#121f18] text-slate-300 hover:bg-[#1a2d24]'
+                }`}
+              >
+                Cancelar Edição
+              </button>
+            )}
+          </div>
         </div>
 
         {formError && (
@@ -238,10 +283,10 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             
             {/* Nome */}
-            <div className="md:col-span-2">
+            <div className="md:col-span-6">
               <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${
                 isLight ? 'text-slate-700' : 'text-slate-300'
               }`}>
@@ -261,7 +306,7 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
             </div>
 
             {/* Matrícula Funcional (Substituição de CPF por LGPD) */}
-            <div>
+            <div className="md:col-span-3">
               <div className="flex items-center justify-between mb-1">
                 <label className={`block text-xs font-bold uppercase tracking-wider ${
                   isLight ? 'text-slate-700' : 'text-slate-300'
@@ -281,6 +326,43 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
                     : 'bg-[#060c0a] border border-[#1d3027] text-white placeholder-slate-500'
                 }`}
               />
+            </div>
+
+            {/* CD de Atendimento */}
+            <div className="md:col-span-3">
+              <div className="flex items-center justify-between mb-1">
+                <label className={`block text-xs font-bold uppercase tracking-wider ${
+                  isLight ? 'text-slate-700' : 'text-slate-300'
+                }`}>
+                  CD de Atendimento *
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setIsDcModalOpen(true)}
+                  className="text-[10px] text-[#bbf426] hover:underline font-bold flex items-center gap-0.5"
+                >
+                  <Plus className="w-2.5 h-2.5" /> Novo CD
+                </button>
+              </div>
+              <select
+                value={cd}
+                onChange={(e) => setCd(e.target.value)}
+                className={`w-full rounded-xl px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-[#bbf426] outline-none cursor-pointer ${
+                  isLight 
+                    ? 'bg-slate-50 border border-slate-200 text-slate-900' 
+                    : 'bg-[#060c0a] border border-[#1d3027] text-[#bbf426]'
+                }`}
+              >
+                {safeDcs.length === 0 ? (
+                  <option value="CD FT">CD FT - Franco da Rocha</option>
+                ) : (
+                  safeDcs.filter(d => d.active || d.code === cd).map(d => (
+                    <option key={d.id} value={d.code}>
+                      {d.code} - {d.name} {!d.active ? '(Inativo)' : ''}
+                    </option>
+                  ))
+                )}
+              </select>
             </div>
           </div>
 
@@ -487,19 +569,43 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
             </h3>
           </div>
 
-          <div className="relative min-w-[220px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Buscar por nome ou matrícula..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className={`w-full pl-9 pr-3 py-1.5 rounded-xl text-xs focus:ring-2 focus:ring-[#bbf426] outline-none ${
-                isLight 
-                  ? 'bg-white border border-slate-200 text-slate-900 placeholder-slate-400' 
-                  : 'bg-[#060c0a] border border-[#1d3027] text-slate-100 placeholder-slate-500'
-              }`}
-            />
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Filtro por CD */}
+            <div className="flex items-center gap-1.5">
+              <Building className="w-3.5 h-3.5 text-slate-400" />
+              <select
+                value={cdFilter}
+                onChange={(e) => setCdFilter(e.target.value)}
+                className={`rounded-xl px-2.5 py-1.5 text-xs font-bold focus:ring-2 focus:ring-[#bbf426] outline-none cursor-pointer ${
+                  isLight 
+                    ? 'bg-white border border-slate-200 text-slate-900' 
+                    : 'bg-[#060c0a] border border-[#1d3027] text-white'
+                }`}
+              >
+                <option value="ALL">Todos os CDs</option>
+                {safeDcs.map(dc => (
+                  <option key={dc.id} value={dc.code}>
+                    {dc.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Busca por texto */}
+            <div className="relative min-w-[200px]">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Buscar por nome, matrícula ou CD..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className={`w-full pl-9 pr-3 py-1.5 rounded-xl text-xs focus:ring-2 focus:ring-[#bbf426] outline-none ${
+                  isLight 
+                    ? 'bg-white border border-slate-200 text-slate-900 placeholder-slate-400' 
+                    : 'bg-[#060c0a] border border-[#1d3027] text-slate-100 placeholder-slate-500'
+                }`}
+              />
+            </div>
           </div>
         </div>
 
@@ -511,6 +617,7 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
           ) : (
             filteredDrivers.map(driver => {
               const displayMatricula = driver.matricula || driver.cpf || 'S/M';
+              const driverCd = driver.cd || 'CD FT';
 
               return (
                 <div key={driver.id} className={`p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-colors ${
@@ -529,6 +636,17 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
                         <IdCard className="w-3 h-3 text-slate-400" />
                         <span>{displayMatricula}</span>
                       </span>
+
+                      {/* Badge CD de Atendimento */}
+                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg border flex items-center gap-1 ${
+                        driverCd === 'CD FT'
+                          ? (isLight ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-[#14261d] text-[#bbf426] border-[#224032]')
+                          : (isLight ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-[#132338] text-blue-300 border-[#1f385c]')
+                      }`}>
+                        <Building2 className="w-3 h-3" />
+                        <span>{driverCd}</span>
+                      </span>
+
                       {!driver.active && (
                         <span className="text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/80 dark:text-rose-400 dark:border-rose-800 px-1.5 py-0.2 rounded">
                           Inativo
@@ -622,6 +740,17 @@ export const DriversManager: React.FC<DriversManagerProps> = ({
         drivers={drivers}
         onSaveCategories={onSaveCategoryConfigs}
       />
+
+      {/* Modal de Gerenciamento de Centros de Distribuição (Multi-CD) */}
+      {onSaveDistributionCenters && (
+        <DistributionCentersModal
+          isOpen={isDcModalOpen}
+          onClose={() => setIsDcModalOpen(false)}
+          distributionCenters={safeDcs}
+          drivers={drivers}
+          onSaveDistributionCenters={onSaveDistributionCenters}
+        />
+      )}
 
     </div>
   );
