@@ -565,8 +565,9 @@ export function removeFinalizedSchedule(weekKey: string): void {
 
 export function getStoredWhatsAppConfig(): WhatsAppWebhookConfig {
   const defaultConfig: WhatsAppWebhookConfig = {
-    webhookUrl: 'https://ashley-consultants-con-strategy.trycloudflare.com/message/sendText/Gestão de escala',
-    apiToken: 'jefersonrubensdejesusroviro',
+    webhookUrl: 'https://api.roviro.com.br',
+    apiToken: 'B65C479014DDB3728573D7E43C726',
+    instanceName: 'gestao',
     customHeader: '🚛 *MARTIN BROWER - ESCALA OFICIAL DE TRABALHO*',
     customFooter: '⚠️ *Avisos:* Respeite o descanso obrigatório de 11h e use EPI completo.\n_Martin Brower • Impact for Good_',
     autoMarkAsSent: true
@@ -579,12 +580,24 @@ export function getStoredWhatsAppConfig(): WhatsAppWebhookConfig {
       return defaultConfig;
     }
     const parsed = JSON.parse(raw);
-    if (!parsed.webhookUrl || parsed.webhookUrl.includes('localhost') || parsed.webhookUrl.includes('z-api.io') || !parsed.webhookUrl.includes('trycloudflare.com')) {
+    
+    // Migração de instâncias antigas ou URLs temporárias do Cloudflare
+    if (!parsed.webhookUrl || parsed.webhookUrl.includes('trycloudflare.com') || parsed.webhookUrl.includes('localhost') || parsed.webhookUrl.includes('z-api.io')) {
       parsed.webhookUrl = defaultConfig.webhookUrl;
       parsed.apiToken = defaultConfig.apiToken;
+      parsed.instanceName = defaultConfig.instanceName;
       localStorage.setItem(STORAGE_KEYS.WHATSAPP_CONFIG, JSON.stringify(parsed));
     }
-    return parsed;
+
+    if (!parsed.instanceName || parsed.instanceName === 'escala-mb' || parsed.instanceName === 'Gestão de escala') {
+      parsed.instanceName = 'gestao';
+      localStorage.setItem(STORAGE_KEYS.WHATSAPP_CONFIG, JSON.stringify(parsed));
+    }
+
+    return {
+      ...defaultConfig,
+      ...parsed
+    };
   } catch {
     return defaultConfig;
   }

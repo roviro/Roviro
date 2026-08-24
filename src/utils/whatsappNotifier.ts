@@ -251,7 +251,7 @@ export function getWhatsAppDirectUrl(phone: string | undefined, messageText: str
 }
 
 /**
- * Disparo opcional via Evolution API / Webhook / Gateway de WhatsApp
+ * Disparo via Backend Proxy ou Evolution API / Webhook
  */
 export async function sendWhatsAppViaWebhook(
   config: WhatsAppWebhookConfig,
@@ -272,11 +272,49 @@ export async function sendWhatsAppViaWebhook(
     };
   }
 
+  // 1. Tenta PRIMEIRO através do Backend Proxy (/api/whatsapp/send) para evitar restrições de CORS do navegador
+  try {
+    const proxyResponse = await fetch('/api/whatsapp/send', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        webhookUrl: config.webhookUrl,
+        apiToken: config.apiToken,
+        instanceName: config.instanceName || 'escala-mb',
+        phone: phoneData.cleanNumber,
+        message: dispatch.messageText,
+        driverId: dispatch.driverId,
+        driverName: dispatch.driverName,
+        matricula: dispatch.matricula
+      })
+    });
+
+    if (proxyResponse.ok) {
+      const data = await proxyResponse.json();
+      return {
+        success: data.success ?? true,
+        message: data.message || `Mensagem enviada com sucesso para ${dispatch.driverName}!`
+      };
+    } else {
+      const errorData = await proxyResponse.json().catch(() => ({}));
+      if (errorData && errorData.message) {
+        return {
+          success: false,
+          message: errorData.message
+        };
+      }
+    }
+  } catch (backendError) {
+    console.warn('Backend proxy /api/whatsapp/send indisponível, tentando envio direto...', backendError);
+  }
+
+  // 2. Fallback direto caso o backend não esteja disponível
   try {
     const rawUrl = config.webhookUrl.trim();
     let targetUrl = rawUrl;
 
-    // Se for Evolution API e a URL for apenas o endereço base (ex: http://54.20.72.134:8080), completa com a rota oficial
     if (!rawUrl.includes('/message/sendText') && !rawUrl.includes('/webhook') && !rawUrl.includes('/send-message')) {
       const instance = config.instanceName?.trim() || 'escala-mb';
       targetUrl = `${rawUrl.replace(/\/+$/, '')}/message/sendText/${instance}`;
@@ -284,15 +322,9 @@ export async function sendWhatsAppViaWebhook(
 
     const payload = {
       number: phoneData.cleanNumber,
-      phone: phoneData.cleanNumber,
       text: dispatch.messageText,
-      message: dispatch.messageText,
       delay: 1200,
-      linkPreview: false,
-      driverId: dispatch.driverId,
-      driverName: dispatch.driverName,
-      matricula: dispatch.matricula,
-      timestamp: new Date().toISOString()
+      linkPreview: false
     };
 
     const headers: Record<string, string> = {
@@ -302,7 +334,6 @@ export async function sendWhatsAppViaWebhook(
     if (config.apiToken) {
       headers['apikey'] = config.apiToken.trim();
       headers['Authorization'] = `Bearer ${config.apiToken.trim()}`;
-      headers['Client-Token'] = config.apiToken.trim();
     }
 
     const safeUrl = encodeURI(targetUrl);
@@ -326,16 +357,6 @@ export async function sendWhatsAppViaWebhook(
       };
     }
   } catch (error) {
-    const isHttpsOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
-    const isLocalHttp = config.webhookUrl.startsWith('http://');
-
-    if (isHttpsOrigin && isLocalHttp && !config.webhookUrl.includes('localhost')) {
-      return {
-        success: false,
-        message: 'Aviso de Segurança do Navegador (Mixed Content): Como a aplicação está em HTTPS, a Evolution API também deve responder com HTTPS ou você pode acessá-la via IP HTTP.'
-      };
-    }
-
     return {
       success: false,
       message: error instanceof Error ? `Falha de rede/CORS: ${error.message}` : 'Falha na conexão com a Evolution API.'

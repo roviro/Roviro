@@ -885,6 +885,108 @@ async function startServer() {
     return res.status(404).json({ success: false, message: 'Arquivo de especificação não encontrado.' });
   });
 
+  // 8. Proxy Seguro de Envio de Mensagens WhatsApp (Evolution API / Webhook)
+  app.post('/api/whatsapp/send', async (req, res) => {
+    const { webhookUrl, apiToken, instanceName, phone, message, driverName } = req.body;
+
+    if (!webhookUrl) {
+      return res.status(400).json({ success: false, message: 'URL da Evolution API ou Webhook não informada.' });
+    }
+
+    if (!phone) {
+      return res.status(400).json({ success: false, message: 'Número de telefone obrigatório.' });
+    }
+
+    const instance = (instanceName || 'gestao').trim();
+    const rawUrl = webhookUrl.trim();
+    
+    // Constrói a lista de URLs candidatas (tenta URL fornecida e, se falhar ou estiver em docker, tenta o host interno do docker)
+    const urlsToTry: string[] = [];
+
+    let primaryUrl = rawUrl;
+    if (!rawUrl.includes('/message/sendText') && !rawUrl.includes('/webhook') && !rawUrl.includes('/send-message')) {
+      primaryUrl = `${rawUrl.replace(/\/+$/, '')}/message/sendText/${instance}`;
+    }
+    urlsToTry.push(primaryUrl);
+
+    // Se estiver em container Docker e o endereço for o da Evolution API externa (ex: api.roviro.com.br ou localhost), adiciona o endereço interno da rede docker
+    if (rawUrl.includes('api.roviro.com.br') || rawUrl.includes('localhost') || rawUrl.includes('127.0.0.1')) {
+      urlsToTry.push(`http://evolution_api:8080/message/sendText/${instance}`);
+    }
+
+    const payload = {
+      number: phone,
+      text: message,
+      delay: 1200,
+      linkPreview: false
+    };
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    };
+
+    if (apiToken) {
+      headers['apikey'] = apiToken.trim();
+      headers['Authorization'] = `Bearer ${apiToken.trim()}`;
+    }
+
+    let lastError: any = null;
+    let lastStatus = 500;
+    let lastErrorText = '';
+
+    for (const targetUrl of urlsToTry) {
+      try {
+        console.log(`[WhatsApp Proxy] Tentando envio para: ${targetUrl} (Número: ${phone})`);
+        const response = await fetch(targetUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(12000)
+        });
+
+        if (response.ok) {
+          const respData = await response.json().catch(() => ({}));
+          console.log(`[WhatsApp Proxy] ✅ Mensagem enviada com sucesso para ${driverName || phone}`);
+          return res.json({
+            success: true,
+            message: `Mensagem enviada com sucesso para ${driverName || phone}!`,
+            data: respData
+          });
+        } else {
+          lastStatus = response.status;
+          lastErrorText = await response.text().catch(() => '');
+          console.warn(`[WhatsApp Proxy] Resposta HTTP ${response.status} de ${targetUrl}:`, lastErrorText);
+
+          // Se for erro de autorização ou instância não encontrada, não adianta tentar outro URL
+          if (response.status === 401 || response.status === 403) {
+            return res.status(response.status).json({
+              success: false,
+              message: `Chave de API / Token incorreto na Evolution API (${response.status}).`
+            });
+          }
+
+          if (response.status === 404 && lastErrorText.includes('Instance')) {
+            return res.status(404).json({
+              success: false,
+              message: `A instância "${instance}" não existe na Evolution API. Crie a instância na Evolution API e leia o QR Code.`
+            });
+          }
+        }
+      } catch (err: any) {
+        lastError = err;
+        console.warn(`[WhatsApp Proxy] Falha ao conectar em ${targetUrl}:`, err.message);
+      }
+    }
+
+    // Se todas as tentativas falharam
+    return res.status(lastStatus || 502).json({
+      success: false,
+      message: lastErrorText 
+        ? `Evolution API retornou erro (${lastStatus}): ${lastErrorText}`
+        : (lastError ? `Falha de conexão com a Evolution API: ${lastError.message}` : 'Falha no envio da mensagem.')
+    });
+  });
+
   // ============================================================================
   // INTEGRAÇÃO COM FRONTEND
   // ============================================================================

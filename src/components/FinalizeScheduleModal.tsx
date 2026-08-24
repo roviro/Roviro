@@ -487,11 +487,11 @@ export const FinalizeScheduleModal: React.FC<FinalizeScheduleModalProps> = ({
                   onClick={() => {
                     setTempConfig(prev => ({
                       ...prev,
-                      webhookUrl: 'http://54.20.72.134:8080/message/sendText/escala-mb',
-                      apiToken: 'MB_ESCALAS_TOKEN_SECRETO_2026',
+                      webhookUrl: 'https://api.roviro.com.br',
+                      apiToken: 'B65C479014DDB3728573D7E43C726',
                       instanceName: 'escala-mb'
                     }));
-                    showToast('Servidor padrão de mensagens configurado!', 'info');
+                    showToast('Servidor oficial https://api.roviro.com.br configurado!', 'info');
                   }}
                   className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-purple-500/20 text-purple-300 hover:bg-purple-500/30 border border-purple-500/40 cursor-pointer transition-colors"
                   title="Conectar com o servidor oficial de envio automático"
